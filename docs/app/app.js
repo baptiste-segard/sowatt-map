@@ -178,8 +178,8 @@ function vCode() {
     <div style="margin-top:12px;width:84px;height:84px;position:relative;display:flex;align-items:center;justify-content:center">${burst(84, '#FA643C', 'position:absolute;inset:0')}<span style="position:relative">${ic('mail', 32, 2.4)}</span></div>
     <h1 tabindex="-1" style="margin-top:18px;font-size:36px">Regardez vos e‑mails</h1>
     <p class="muted" style="margin-top:10px">Un lien et un code sont partis vers <b style="color:var(--navy)">${esc(maskMail(S.email))}</b>.</p>
-    <p class="b" style="margin-top:24px">Tapez le code reçu</p>
-    <div class="otp" style="margin-top:10px" data-otp>${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chiffre ${i + 1}" ${i === 0 ? 'autocomplete="one-time-code"' : ''}>`).join('')}</div>
+    <fieldset style="border:0;padding:0;margin:24px 0 0"><legend class="b">Tapez le code reçu</legend>
+    <div class="otp" style="margin-top:10px" data-otp>${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chiffre ${i + 1}" ${i === 0 ? 'autocomplete="one-time-code"' : ''}>`).join('')}</div></fieldset>
     <div class="row g10" style="margin-top:16px;align-items:flex-start;padding:14px;border-radius:14px;background:var(--cream)">${ic('info', 20, 2.2, 'style="flex:none;margin-top:2px;color:var(--muted)"')}<p class="small" style="color:var(--ink2)">Appli installée ? Tapez le code ici : vous restez dans l'appli, sans repasser par le navigateur.</p></div>
     <div class="grow"></div>
     <div class="col" style="align-items:center;gap:2px;margin-top:20px">
@@ -403,7 +403,7 @@ function vAccueil() {
       ${bk.length ? bk.slice(0, 3).map(b => { const c = roomById(b.room), d = fromIso(b.date), sl = SLOTS.find(s => s[0] === b.slot); return `<div class="card row g14"><div style="width:52px;flex:none;text-align:center;padding:6px 0;border-radius:12px;background:var(--cream)"><p class="xs b" style="color:var(--rust);text-transform:uppercase">${esc(d.toLocaleDateString('fr-FR', { weekday: 'short' }))}</p><p class="disp" style="font-size:22px">${d.getDate()}</p></div><div class="grow"><p class="b">${esc(c ? c.name : b.room)} · ${esc(FL_SHORT[c && c.floor] || '')}</p><p class="small muted">${esc(sl[1])}, ${esc(sl[2])}${b.ext ? ' · public extérieur' : ''}</p></div><button class="ib" data-act="unbook" data-k="${esc(b.k)}" aria-label="Annuler cette réservation">${ic('x', 20)}</button></div>`; }).join('')
       : `<a href="#reserver" class="card row g12" style="text-decoration:none;color:inherit;border:1.5px dashed var(--line2);background:transparent"><span class="muted">${ic('plus')}</span><p>Aucune réservation à venir. <b>Réserver une salle</b></p></a>`}
     </section>
-    <section class="col g10"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>À venir chez les résident·e·s</h2></div>
+    <section class="col g10"><div class="row" style="justify-content:space-between;align-items:baseline;gap:12px"><h2>À venir chez les résident·e·s</h2>${ev.length > 1 ? `<a href="#agenda" class="b small" style="min-height:44px;display:flex;align-items:center;white-space:nowrap;padding-left:8px">Tout voir (${ev.length})</a>` : ''}</div>
       ${ev.length ? `<ul class="evs">${ev.map(({ a, o }) => `<li>${evCard(a, o)}</li>`).join('')}</ul>` : '<p class="muted small">Rien d\'annoncé pour l\'instant.</p>'}
     </section>
   </div>${tabs('accueil')}</div>`;
@@ -461,6 +461,19 @@ function vFiche(id) {
     ${ev.length ? `<section class="col g8"><h2>À venir</h2><ul class="col g8" style="list-style:none;margin:0;padding:0">${ev.map(a => `<li>${evCard(a, o).replace('class="evc"', 'class="evc full"')}</li>`).join('')}</ul></section>` : ''}
     <div class="row g10" style="padding:12px 14px;border-radius:14px;background:var(--paper)">${ic('lock', 20, 2.2, 'style="flex:none;color:var(--muted)"')}<p class="xs" style="color:var(--ink2)">Mail et téléphone visibles des résident·e·s seulement, jamais sur la carte publique.</p></div>
   </div></div>`;
+}
+
+/* ---------- agenda ---------- */
+function vAgenda() {
+  const ev = upcomingEvents(), byMonth = {};
+  ev.forEach(x => { const p = x.a.date.split('-').map(Number), k = new Date(p[0], p[1] - 1, 1).toLocaleDateString('fr-FR', { month: 'long' }) + (p[0] !== TODAY.getFullYear() ? ' ' + p[0] : ''); (byMonth[k] = byMonth[k] || []).push(x); });
+  return `<div class="scr" style="background:var(--paper)"><div class="grow col pad g16">
+    <div class="row g4">${backBtn('accueil')}</div>
+    <div><h1 tabindex="-1">À venir chez les résident·e·s</h1><p class="small muted" style="margin-top:6px">Ateliers, formations, spectacles : ce que les structures du lieu ont annoncé.</p></div>
+    ${ev.length ? Object.entries(byMonth).map(([m, xs]) => `<section class="col g8"><h2>${esc(cap1(m))}</h2><ul class="col g8" style="list-style:none;margin:0;padding:0">${xs.map(({ a, o }) => `<li>${evCard(a, o).replace('class="evc"', 'class="evc full"')}</li>`).join('')}</ul></section>`).join('')
+      : `<div class="col g10" style="align-items:center;text-align:center;padding:40px 0">${burst(72, '#4AAA83', '')}<p class="b">Rien d'annoncé pour l'instant</p></div>`}
+    <p class="xs muted">Votre structure organise quelque chose ? Ajoutez-le à votre fiche ou dites-le à Intermède.</p>
+  </div>${tabs('accueil')}</div>`;
 }
 
 /* ---------- le lieu ---------- */
@@ -641,7 +654,7 @@ function render() {
   if (h.startsWith('fiche-')) html = vFiche(h.slice(6));
   else if (h.startsWith('rejoindre-')) html = vRejoindre(h.slice(10));
   else if (h.startsWith('lieu-')) html = vLieu(h.slice(5));
-  else html = ({ connexion: vConnexion, email: vEmail, code: vCode, structure: vStructure, choisir: vChoisir, installer: vInstaller, accueil: vAccueil, annuaire: vAnnuaire, lieu: () => vLieu(), reserver: vReserver, moi: vMoi, confirmer: vConfirmer, equipe: vEquipe, intermede: vIntermede, pourquoi: vPourquoi }[h] || vAccueil)();
+  else html = ({ connexion: vConnexion, email: vEmail, code: vCode, structure: vStructure, choisir: vChoisir, installer: vInstaller, accueil: vAccueil, annuaire: vAnnuaire, lieu: () => vLieu(), reserver: vReserver, moi: vMoi, confirmer: vConfirmer, equipe: vEquipe, intermede: vIntermede, pourquoi: vPourquoi, agenda: vAgenda }[h] || vAccueil)();
   app.innerHTML = html; frTypo(app);
   if (h === 'annuaire') document.getElementById('res').innerHTML = annList();
   if (h.startsWith('lieu')) requestAnimationFrame(centerSel);
@@ -649,7 +662,7 @@ function render() {
   if (h === 'code') startResend();
   if (h === 'pourquoi') { const ob = document.getElementById('ob'); ob.addEventListener('scroll', () => { clearTimeout(ob._t); ob._t = setTimeout(obSync, 60); }, { passive: true }); obSync(); }
   lastRoute = h;
-  const TOP = { connexion: '#FA643C', email: '#FFFFFF', code: '#FFFFFF', structure: '#FFFFFF', choisir: '#FFFFFF', installer: '#FFFFFF', accueil: '#F7F1EC', annuaire: '#FFFFFF', lieu: '#F2EAE4', reserver: '#FFFFFF', moi: '#F7F1EC', equipe: '#F7F1EC', confirmer: '#FFFFFF', intermede: '#0B3049', pourquoi: '#FA643C' };
+  const TOP = { connexion: '#FA643C', email: '#FFFFFF', code: '#FFFFFF', structure: '#FFFFFF', choisir: '#FFFFFF', installer: '#FFFFFF', accueil: '#F7F1EC', annuaire: '#FFFFFF', lieu: '#F2EAE4', reserver: '#FFFFFF', moi: '#F7F1EC', equipe: '#F7F1EC', confirmer: '#FFFFFF', intermede: '#0B3049', pourquoi: '#FA643C', agenda: '#F7F1EC' };
   const top = h.startsWith('fiche-') ? '#0B3049' : h.startsWith('rejoindre-') ? '#4AAA83' : h.startsWith('lieu') ? '#F2EAE4' : (TOP[h] || '#FFFFFF');
   document.documentElement.style.setProperty('--top', top);
   document.documentElement.style.setProperty('--sb', ['#FA643C', '#4AAA83', '#0B3049'].includes(top) ? 'transparent' : '#0B3049');
@@ -772,6 +785,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSheet();
+  if (e.key === 'Tab') { const sh = document.querySelector('.sheet'); if (sh) { const f = [...sh.querySelectorAll('button:not([disabled]), a[href], input, textarea, [tabindex="0"]')]; if (f.length) { const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); } } } }
   const t = e.target; if (e.key === 'Backspace' && t.closest && t.closest('[data-otp]') && !t.value && t.previousElementSibling) t.previousElementSibling.focus();
 });
 document.addEventListener('paste', e => {
