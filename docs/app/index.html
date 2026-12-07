@@ -7,6 +7,8 @@
 <meta name="claude:search" content="Prototype d'application mobile pour les résident·e·s d'un tiers-lieu : connexion par Slack ou par lien e-mail, annuaire des structures, plan des étages, réservation de salles, confirmation des fiches et préférences d'affichage. Interface de téléphone aux couleurs orange, bleu nuit et vert, avec motifs d'éclat et de zigzag qui tremblent.">
 <meta name="theme-color" content="#0B3049">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="So Watt">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="brand/icon-180.png">
@@ -22,7 +24,10 @@
 :root{color-scheme:light;--navy:#0B3049;--orange:#FA643C;--green:#4AAA83;--cream:#F2EAE4;--paper:#F7F1EC;--line:#E6DDD5;--line2:#CFC3B8;--muted:#5A6772;--ink2:#3A4A57;--rust:#B83A14;--okt:#1F7A57;--oksoft:#DDF0E7;--osoft:#FDE3D9}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:#E9E1DA;color:var(--navy);font:16px/1.5 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+html{background:var(--top,#E9E1DA)}
+@media (display-mode:standalone){body{background:var(--top)}}
+.sb{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--sb,transparent);z-index:40;pointer-events:none}
+body{background:var(--top,#E9E1DA);transition:background .2s;color:var(--navy);font:16px/1.5 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
 #app{max-width:480px;margin:0 auto;min-height:100%;min-height:100dvh;background:#FFF;position:relative;display:flex;flex-direction:column;box-shadow:0 0 40px rgba(11,48,73,.08)}
 h1,h2,.disp{font-family:Fredoka,Nunito,sans-serif;font-stretch:75%;font-weight:700;text-transform:uppercase;letter-spacing:.03em;line-height:1;margin:0}
 h1{font-size:32px}h2{font-size:21px}
@@ -109,6 +114,7 @@ button,input,textarea{font:inherit;color:inherit}
 .evs{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
 .evs>*{scroll-snap-align:start;flex:none;width:220px}
 </style>
+<div class="sb" aria-hidden="true"></div>
 <div id="app"><div class="scr pad"><p class="muted">Chargement…</p></div></div>
 <script src="app.js"></script>
 </body>

@@ -535,6 +535,11 @@ function render() {
   if (h !== lastRoute) { window.scrollTo(0, 0); const t = app.querySelector('h1'); if (t && lastRoute) t.focus({ preventScroll: true }); }
   if (h === 'code') startResend();
   lastRoute = h;
+  const TOP = { connexion: '#FA643C', email: '#FFFFFF', code: '#FFFFFF', structure: '#FFFFFF', choisir: '#FFFFFF', installer: '#FFFFFF', accueil: '#F7F1EC', annuaire: '#FFFFFF', lieu: '#F2EAE4', reserver: '#FFFFFF', moi: '#F7F1EC', equipe: '#F7F1EC', confirmer: '#FFFFFF', intermede: '#0B3049' };
+  const top = h.startsWith('fiche-') ? '#0B3049' : h.startsWith('rejoindre-') ? '#4AAA83' : h.startsWith('lieu') ? '#F2EAE4' : (TOP[h] || '#FFFFFF');
+  document.documentElement.style.setProperty('--top', top);
+  document.documentElement.style.setProperty('--sb', ['#FA643C', '#4AAA83', '#0B3049'].includes(top) ? 'transparent' : '#0B3049');
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', top);
   document.title = 'So Watt · ' + (app.querySelector('h1')?.textContent || 'Résident·e·s').replace(/\s+/g, ' ').trim();
 }
 let resendT;
