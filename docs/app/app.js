@@ -67,8 +67,22 @@ const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0
 const initials = n => (n || '?').replace(/\(.*?\)/g, '').split(/[\s'’&-]+/).filter(w => /[A-Za-zÀ-ÿ]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 const people = o => {
   if (!o || !o.people) return [];
-  return o.people.replace(/\(.*?\)/g, '').replace(/et (toute )?son équipe/gi, '').split(/,| et | - /).map(s => s.trim()).filter(s => s.length > 1);
+  const out = [];
+  o.people.replace(/\(.*?\)/g, '').replace(/et (toute )?son équipe/gi, '').split(/,| et | - /).map(s => s.trim()).filter(s => s.length > 1).forEach(c => {
+    const w = c.split(/\s+/);
+    if (w.length >= 4 && w.length % 2 === 0) for (let i = 0; i < w.length; i += 2) out.push(w[i] + ' ' + w[i + 1]); else out.push(c);
+  });
+  return out;
 };
+/* équipe : profils reliés à une structure (démo stockée sur l'appareil) */
+const teamOf = id => {
+  S.team = S.team || {};
+  if (!S.team[id]) S.team[id] = people(BYID[id]).map(n => ({ n, st: 'none', ref: false }));
+  return S.team[id];
+};
+const inviterOf = id => { const r = (S.team && S.team[id] || []).find(m => m.ref && m.st === 'on'); return r ? r.n : (id === 'bouillon' ? 'Estelle Demangeat' : (people(BYID[id])[0] || 'Votre équipe')); };
+const onApp = id => teamOf(id).filter(m => m.st === 'on').length;
+const inviteUrl = id => location.origin + location.pathname + '#rejoindre-' + id;
 const firstName = n => (n || '').split(' ')[0];
 const statusOf = o => {
   if (S.user && o.id === S.user.structure) return (S.fiche && S.fiche.status) || 'imp';
@@ -165,14 +179,18 @@ function vCode() {
 function vStructure() {
   const sid = (S.pending && S.pending.structure) || 'bouillon';
   const o = BYID[sid] || O[0];
-  const nm = (S.pending && S.pending.name) || (sid === 'bouillon' ? 'Estelle Demangeat' : people(o)[0] || 'Résident·e');
+  const invited = S.pending && S.pending.invited;
   const team = people(o);
+  const free = teamOf(sid).filter(m => m.st !== 'on');
+  const nm = (S.pending && S.pending.name) || (invited && free[0] ? free[0].n : (sid === 'bouillon' ? 'Estelle Demangeat' : team[0] || 'Résident·e'));
   const via = S.pending && S.pending.via === 'mail' ? 'Connecté·e par e-mail' : 'Connecté·e avec Slack';
   return `<div class="scr pad col">
     <div class="prog" aria-label="Étape 1 sur 2"><i class="on"></i><i></i></div>
     <div class="row g12" style="margin-top:24px"><span class="av" style="width:48px;height:48px;background:var(--orange)">${esc(initials(nm))}</span><div><p class="small muted">${via}</p><p class="b">${esc(nm)}</p></div></div>
-    <h1 tabindex="-1" style="margin-top:22px;font-size:34px">Bienvenue, ${esc(firstName(nm))}. C'est bien votre structure ?</h1>
-    <p class="muted" style="margin-top:10px">Votre adresse figure dans la liste des résident·e·s tenue par Intermède.</p>
+    ${invited ? `<p class="badge st-rev" style="margin-top:20px;width:fit-content">${ic('users', 15, 2.6)}Invitation de ${esc(inviterOf(sid))}</p>` : ''}
+    <h1 tabindex="-1" style="margin-top:${invited ? 12 : 22}px;font-size:34px">${invited ? `Bienvenue chez ${esc(o.name)}` : `Bienvenue, ${esc(firstName(nm))}. C'est bien votre structure ?`}</h1>
+    <p class="muted" style="margin-top:10px">${invited ? 'Votre lien vous relie directement à la structure. Il reste à dire qui vous êtes.' : 'Votre adresse figure dans la liste des résident·e·s tenue par Intermède.'}</p>
+    ${invited && free.length ? `<fieldset style="border:0;padding:0;margin:18px 0 0" class="col g8"><legend class="b" style="margin-bottom:8px">Qui êtes-vous ?</legend>${free.map(m => `<button class="row g12" data-act="whoami" data-n="${esc(m.n)}" aria-pressed="${m.n === nm}" style="min-height:52px;padding:0 14px;border-radius:14px;cursor:pointer;text-align:left;border:${m.n === nm ? '2px solid var(--navy)' : '1.5px solid var(--line2)'};background:${m.n === nm ? 'var(--paper)' : '#fff'}"><span class="av" style="width:34px;height:34px;font-size:12px">${esc(initials(m.n))}</span><span class="grow b">${esc(m.n)}</span>${m.n === nm ? ic('check', 20, 2.8) : ''}</button>`).join('')}<button class="btn ghost sm" data-act="whoadd" style="align-self:flex-start;color:var(--rust)">Je ne suis pas dans la liste</button></fieldset>` : ''}
     <div class="col g14" style="margin-top:20px;border:1.5px solid var(--line);border-radius:18px;padding:16px">
       <div class="row g14">${logo(o, 56, 14)}<div><p class="disp" style="font-size:22px;text-transform:none;letter-spacing:.01em">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)} · ${esc(FL_SHORT[o.floor] || '')}</p></div></div>
       <div class="row g8" style="padding:10px 12px;border-radius:12px;background:var(--cream)"><span style="width:10px;height:10px;border-radius:50%;border:2px solid var(--muted);flex:none"></span><p class="small" style="color:var(--ink2)"><b style="color:var(--navy)">Fiche importée.</b> Reprise du tableur d'Intermède, pas encore confirmée par l'équipe.</p></div>
@@ -180,11 +198,32 @@ function vStructure() {
     </div>
     <div class="grow" style="min-height:20px"></div>
     <div class="col g10">
-      <button class="btn" data-act="claim" data-id="${esc(o.id)}" data-nm="${esc(nm)}">Oui, c'est ma structure</button>
-      <a class="btn out" href="#choisir" style="min-height:52px;font-size:16px">Non, je suis dans une autre structure</a>
+      <button class="btn" data-act="claim" data-id="${esc(o.id)}" data-nm="${esc(nm)}">${invited ? `Rejoindre ${esc(o.name)}` : 'Oui, c\'est ma structure'}</button>
+      ${invited ? '' : '<a class="btn out" href="#choisir" style="min-height:52px;font-size:16px">Non, je suis dans une autre structure</a>'}
       <p class="xs muted" style="text-align:center">Vous pourrez confirmer la fiche plus tard, en 5 minutes, ou laisser une ou un collègue s'en charger.</p>
     </div>
   </div>`;
+}
+function vRejoindre(id) {
+  const o = BYID[id]; if (!o) return vConnexion();
+  return `<div class="scr" style="background:var(--cream)">
+  <div style="position:relative;background:var(--green);overflow:hidden;padding:calc(env(safe-area-inset-top) + 40px) 24px 40px">
+    ${burst(260, '#FA643C', 'position:absolute;right:-80px;top:-40px')}
+    ${zz(110, '#0B3049', 'position:absolute;left:24px;bottom:18px')}
+    <div style="position:relative;width:96px;height:96px;border-radius:50%;background:var(--cream);display:flex;align-items:center;justify-content:center"><img src="brand/logo.png" alt="So Watt !" style="width:78px"></div>
+    <p class="b" style="position:relative;margin-top:20px">${esc(inviterOf(id))} vous invite</p>
+    <h1 tabindex="-1" style="position:relative;margin-top:6px;font-size:40px">Rejoignez ${esc(o.name)} sur l'appli</h1>
+  </div>
+  <div class="grow col pad g16" style="padding-top:20px">
+    <div class="card row g14">${logo(o, 52, 14)}<div><p class="b">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)} · ${esc(FL_SHORT[o.floor] || '')}</p></div></div>
+    <p class="small" style="color:var(--ink2)">Ce lien vous relie directement à la structure : pas besoin de la chercher ni d'attendre Intermède.</p>
+    <div class="grow"></div>
+    <div class="col g12">
+      <button class="btn" data-act="joinslack" data-id="${esc(id)}">${ic('hash')}Continuer avec Slack</button>
+      <button class="btn out" data-act="joinmail" data-id="${esc(id)}">${ic('mail')}Recevoir un lien par e-mail</button>
+      <p class="demo">Lien valable 14 jours, réservé à cette structure.</p>
+    </div>
+  </div></div>`;
 }
 function vChoisir() {
   return `<div class="scr pad col g14">
@@ -251,6 +290,7 @@ function vAccueil() {
     </div>
     <a href="#annuaire" class="search" style="background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--muted)">${ic('search', 20, 2.4)}<span>Une structure, une personne, un savoir-faire…</span></a>
     ${cta}
+    ${o && teamOf(o.id).some(m => m.st === 'none' || m.st === 'pend') && (teamOf(o.id).find(m => m.n === u.name) || {}).ref ? `<a href="#equipe" class="card row g12" style="text-decoration:none;color:inherit">${ic('users', 22, 2.2, 'style="flex:none;color:var(--okt)"')}<div class="grow"><p class="b">${teamOf(o.id).some(m => m.st === 'pend') ? 'Une personne demande à rejoindre ' + esc(o.name) : 'Reliez votre équipe'}</p><p class="small muted">${teamOf(o.id).filter(m => m.st === 'none').length} collègue${teamOf(o.id).filter(m => m.st === 'none').length > 1 ? 's' : ''} pas encore dans l'appli</p></div>${ic('chev', 20)}</a>` : ''}
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
       <a href="#reserver" class="card col g10" style="text-decoration:none;color:inherit;min-height:98px"><span style="width:38px;height:38px;border-radius:10px;background:var(--osoft);display:flex;align-items:center;justify-content:center">${ic('cal', 20)}</span><span class="b">Réserver une salle</span></a>
       <button data-act="signal" class="card col g10" style="border:0;text-align:left;cursor:pointer;min-height:98px"><span style="width:38px;height:38px;border-radius:10px;background:var(--oksoft);color:var(--okt);display:flex;align-items:center;justify-content:center">${ic('alert', 20)}</span><span class="b">Signaler un souci</span></button>
@@ -312,7 +352,7 @@ function vFiche(id) {
     </div>
     ${o.offre ? `<section class="col g8"><h2>Ce qu'ils proposent</h2><p style="color:var(--ink2)">${esc(o.offre)}</p></section>` : ''}
     ${desc ? `<section class="col g8"><h2>${o.offre ? 'En quelques mots' : 'Ce qu\'ils font'}</h2><p style="color:var(--ink2)">${esc(desc)}</p></section>` : ''}
-    ${team.length ? `<section class="col g10"><h2>L'équipe</h2>${team.map(p => `<div class="row g12"><span class="av">${esc(initials(p))}</span><p class="b">${esc(p)}</p></div>`).join('')}<p class="xs muted">Les photos s'affichent avec l'accord de chaque personne.</p></section>` : ''}
+    ${team.length ? `<section class="col g10"><div class="row" style="justify-content:space-between"><h2>L'équipe</h2>${mine ? '<a href="#equipe" class="b small" style="min-height:44px;display:flex;align-items:center">Gérer</a>' : ''}</div>${(mine ? teamOf(o.id).filter(m => m.st !== 'pend').map(m => m.n) : team).map(p => { const m = mine && teamOf(o.id).find(x => x.n === p); return `<div class="row g12"><span class="av">${esc(initials(p))}</span><div><p class="b">${esc(p)}</p>${m ? `<p class="xs" style="color:${ST_M[m.st][1]};font-weight:700">${ST_M[m.st][0]}</p>` : ''}</div></div>`; }).join('')}<p class="xs muted">Les photos s'affichent avec l'accord de chaque personne.</p></section>` : ''}
     ${(themes.length || pubs.length) ? `<div class="row g8" style="flex-wrap:wrap">${themes.concat(pubs).map(t => `<span style="padding:6px 12px;border-radius:16px;border:1.5px solid var(--line2);font-size:13px;font-weight:700">${esc(t)}</span>`).join('')}</div>` : ''}
     ${ev.length ? `<section class="col g8"><h2>À venir</h2>${ev.map(a => `<div class="card" style="background:var(--paper)"><p class="xs b" style="color:var(--rust)">${esc(a.label)}${a.lieu ? ' · ' + esc(a.lieu) : ''}</p><p class="b">${esc(a.quoi)}</p></div>`).join('')}</section>` : ''}
     <div class="row g10" style="padding:12px 14px;border-radius:14px;background:var(--paper)">${ic('lock', 20, 2.2, 'style="flex:none;color:var(--muted)"')}<p class="xs" style="color:var(--ink2)">Mail et téléphone visibles des résident·e·s seulement, jamais sur la carte publique.</p></div>
@@ -384,7 +424,8 @@ function vMoi() {
   const row = (k, t, sub) => `<div class="set"><div class="grow"><p class="b" style="font-size:15px">${t}</p><p class="xs muted">${sub(p[k])}</p></div><button class="sw" role="switch" aria-checked="${!!p[k]}" data-act="pref" data-k="${k}" aria-label="${t}"></button></div>`;
   return `<div class="scr" style="background:var(--paper)"><div class="grow col pad g14">
     <div class="row g14"><span class="av" style="width:64px;height:64px;background:var(--orange);font-family:Fredoka,sans-serif;font-stretch:75%;font-size:24px">${esc(initials(u.name))}</span><div><h1 tabindex="-1" style="font-size:30px">${esc(u.name)}</h1><p class="small muted" style="margin-top:4px">${esc(o ? o.name : '')}</p>${zz(70, '#4AAA83', 'margin-top:8px')}</div></div>
-    ${o ? `<a href="#fiche-${esc(o.id)}" class="card row g12" style="text-decoration:none;color:inherit">${logo(o, 44)}<div class="grow"><p class="b">Ma structure</p><p class="xs muted">Fiche : ${st[0].toLowerCase()} · ${people(o).length || 1} personne${people(o).length > 1 ? 's' : ''}</p></div>${ic('chev', 20, 2.2, 'style="color:var(--muted)"')}</a>` : ''}
+    ${o ? `<a href="#fiche-${esc(o.id)}" class="card row g12" style="text-decoration:none;color:inherit">${logo(o, 44)}<div class="grow"><p class="b">Ma structure</p><p class="xs muted">Fiche : ${st[0].toLowerCase()}</p></div>${ic('chev', 20, 2.2, 'style="color:var(--muted)"')}</a>
+    <a href="#equipe" class="card row g12" style="text-decoration:none;color:inherit"><span class="logo" style="width:44px;height:44px;background:var(--oksoft);color:var(--okt)">${ic('users', 22)}</span><div class="grow"><p class="b">Mon équipe</p><p class="xs muted">${onApp(o.id)} sur ${teamOf(o.id).filter(m => m.st !== 'pend').length} dans l'appli${teamOf(o.id).some(m => m.st === 'pend') ? ' · <b style="color:var(--rust)">1 demande</b>' : ''}</p></div>${ic('chev', 20, 2.2, 'style="color:var(--muted)"')}</a>` : ''}
     <section class="card col" style="padding:16px"><h2>Ce que j'accepte d'afficher</h2><p class="xs muted" style="margin:4px 0 6px">Vous pouvez changer d'avis à tout moment.</p>
       ${row('photo', 'Ma photo', v => v ? 'Résident·e·s seulement' : 'Masquée, initiales à la place')}
       ${row('mail', 'Mon e-mail', v => v ? 'Résident·e·s seulement' : 'Masqué')}
@@ -397,6 +438,35 @@ function vMoi() {
     </section>
     <a href="#intermede" class="card row g12" style="text-decoration:none;color:inherit;border:1.5px dashed var(--line2);background:transparent"><span class="logo" style="width:40px;height:40px;background:var(--navy);color:#fff">${ic('users', 20)}</span><div class="grow"><p class="b">Espace Intermède</p><p class="xs muted">Démo : ce que voient Zoé et Marie</p></div>${ic('chev', 20)}</a>
   </div>${tabs('moi')}</div>`;
+}
+
+/* ---------- mon équipe ---------- */
+const ST_M = { on: ['Sur l\'appli', 'var(--okt)'], inv: ['Invité·e', 'var(--rust)'], none: ['Pas encore inscrit·e', 'var(--muted)'], pend: ['Demande en attente', 'var(--rust)'] };
+function vEquipe() {
+  const o = me(); if (!o) return vAccueil();
+  const t = teamOf(o.id), meM = t.find(m => m.n === S.user.name), isRef = meM && meM.ref;
+  const pend = t.filter(m => m.st === 'pend'), rest = t.filter(m => m.st !== 'pend');
+  rest.sort((a, b) => (a.n === S.user.name ? -1 : b.n === S.user.name ? 1 : ({ on: 0, inv: 1, none: 2 }[a.st] - { on: 0, inv: 1, none: 2 }[b.st])));
+  return `<div class="scr" style="background:var(--paper)"><div class="grow col pad g14">
+    <div class="row g4">${backBtn('moi')}<div class="grow"></div></div>
+    <div class="row g14">${logo(o, 56, 14)}<div><h1 tabindex="-1" style="font-size:32px">Mon équipe</h1><p class="small muted" style="margin-top:4px">${esc(o.name)} · ${onApp(o.id)} sur ${t.filter(m => m.st !== 'pend').length} dans l'appli</p></div></div>
+    ${isRef ? `<button class="btn" data-act="invite">${ic('share', 20, 2.4)}Inviter des collègues</button>` : `<p class="small muted">Seul·e·s les référent·e·s gèrent l'équipe. Les vôtres : ${esc(t.filter(m => m.ref).map(m => m.n).join(', ') || '—')}.</p>`}
+    ${pend.length && isRef ? `<section class="col g10"><h2>À valider</h2>${pend.map(m => `<div class="card col g12" style="border:1.5px solid var(--osoft)"><div class="row g12"><span class="av" style="background:var(--osoft)">${esc(initials(m.n))}</span><p style="font-size:15px" class="grow"><b>${esc(m.n)}</b> s'est connecté·e avec ${esc(m.via || 'Slack')} et dit faire partie de ${esc(o.name)}.</p></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sm" style="width:100%" data-act="mok" data-n="${esc(m.n)}">Accepter</button><button class="btn out sm" style="width:100%" data-act="mdel" data-n="${esc(m.n)}" data-m="Demande refusée">Refuser</button></div></div>`).join('')}</section>` : ''}
+    <section class="card col" style="padding:4px 16px">${rest.map(m => { const s = ST_M[m.st], mine = m.n === S.user.name; return `<div class="set g12"><span class="av" style="${m.st === 'on' ? '' : 'background:var(--cream);color:var(--muted)'}">${esc(initials(m.n))}</span><div class="grow"><p class="b" style="font-size:15px">${esc(m.n)}${mine ? ' <span class="muted" style="font-weight:600">(vous)</span>' : ''}</p><p class="xs" style="color:${s[1]};font-weight:700">${s[0]}${m.ref ? ' · référent·e' : ''}</p></div>${!isRef || mine ? '' : m.st === 'none' ? `<button class="btn out sm" data-act="minv" data-n="${esc(m.n)}">Inviter</button>` : m.st === 'inv' ? `<button class="btn ghost sm" data-act="minv" data-n="${esc(m.n)}" style="color:var(--rust)">Relancer</button>` : `<button class="ib" data-act="mmenu" data-n="${esc(m.n)}" aria-label="Options pour ${esc(m.n)}">${ic('dots', 22, 2.6)}</button>`}</div>`; }).join('')}</section>
+    ${isRef ? `<button class="btn out" data-act="madd">${ic('plus', 20, 2.6)}Ajouter quelqu'un</button>` : ''}
+    <p class="xs muted">Intermède est prévenue de chaque arrivée et de chaque départ. Quand quelqu'un quitte la structure, son accès se ferme.</p>
+    <p class="demo">Démo : les noms viennent du tableur d'Intermède, les statuts restent sur cet appareil.</p>
+  </div>${tabs('moi')}</div>`;
+}
+function inviteSheet() {
+  const o = me(), url = inviteUrl(o.id);
+  sheet(`<div class="col g14"><h2>Inviter des collègues</h2>
+    <p class="small" style="color:var(--ink2)">Toute personne qui ouvre ce lien rejoint <b>${esc(o.name)}</b> directement, sans chercher la structure. Vous voyez chaque arrivée dans Mon équipe.</p>
+    <div class="row g8" style="padding:12px 14px;border-radius:12px;background:var(--paper)"><code class="small grow" style="word-break:break-all">${esc(url)}</code></div>
+    <button class="btn" data-act="copylink">Copier le lien</button>
+    <button class="btn out" data-act="slackshare">${ic('hash', 20)}Envoyer dans un message Slack</button>
+    <a class="btn ghost" href="#rejoindre-${esc(o.id)}" data-act="close">Voir ce que reçoit un·e collègue</a>
+    <p class="demo">Lien valable 14 jours, réservé à votre structure.</p></div>`);
 }
 
 /* ---------- confirmer sa fiche (validation de l'entité) ---------- */
@@ -446,16 +516,19 @@ function vIntermede() {
 
 /* ---------- routeur ---------- */
 const PRE = ['connexion', 'email', 'code', 'structure', 'choisir'];
+const isPre = h => PRE.includes(h) || h.startsWith('rejoindre-');
 let lastRoute = '';
 function render() {
   let h = location.hash.slice(1) || (S.user ? 'accueil' : 'connexion');
-  if (!S.user && !PRE.includes(h)) h = 'connexion';
+  if (!S.user && !isPre(h)) h = 'connexion';
+  if (S.user && h.startsWith('rejoindre-')) { toast('Vous êtes déjà connecté·e : voici votre équipe'); h = 'equipe'; }
   if (S.user && ['connexion', 'email', 'code'].includes(h)) h = 'accueil';
   closeSheet();
   let html;
   if (h.startsWith('fiche-')) html = vFiche(h.slice(6));
+  else if (h.startsWith('rejoindre-')) html = vRejoindre(h.slice(10));
   else if (h.startsWith('lieu-')) html = vLieu(h.slice(5));
-  else html = ({ connexion: vConnexion, email: vEmail, code: vCode, structure: vStructure, choisir: vChoisir, installer: vInstaller, accueil: vAccueil, annuaire: vAnnuaire, lieu: () => vLieu(), reserver: vReserver, moi: vMoi, confirmer: vConfirmer, intermede: vIntermede }[h] || vAccueil)();
+  else html = ({ connexion: vConnexion, email: vEmail, code: vCode, structure: vStructure, choisir: vChoisir, installer: vInstaller, accueil: vAccueil, annuaire: vAnnuaire, lieu: () => vLieu(), reserver: vReserver, moi: vMoi, confirmer: vConfirmer, equipe: vEquipe, intermede: vIntermede }[h] || vAccueil)();
   app.innerHTML = html;
   if (h === 'annuaire') document.getElementById('res').innerHTML = annList();
   if (h.startsWith('lieu')) requestAnimationFrame(centerSel);
@@ -476,12 +549,29 @@ const ACT = {
   close: closeSheet,
   back: () => { if (history.length > 1) history.back(); else go('annuaire'); },
   slack: slackSheet,
-  slackok: () => { S.pending = { via: 'slack', structure: 'bouillon' }; save(); closeSheet(); go('structure'); },
+  slackok: () => { S.pending = Object.assign({ structure: 'bouillon' }, S.pending && S.pending.invited ? S.pending : {}, { via: 'slack' }); save(); closeSheet(); go('structure'); },
+  joinslack: t => { S.pending = { structure: t.dataset.id, invited: true, via: 'slack' }; save(); slackSheet(); },
+  joinmail: t => { S.pending = { structure: t.dataset.id, invited: true, via: 'mail' }; save(); go('email'); },
+  whoami: t => { S.pending.name = t.dataset.n; save(); render(); },
+  whoadd: () => sheet(`<form class="col g14" data-form="whoadd"><h2>Votre nom</h2><div class="field"><label for="wn">Prénom et nom</label><input id="wn" autocomplete="name" required></div><button class="btn" type="submit">Continuer</button><p class="xs muted">La ou le référent·e de la structure confirme votre arrivée.</p></form>`),
+  invite: inviteSheet,
+  copylink: async () => { try { await navigator.clipboard.writeText(inviteUrl(me().id)); toast('Lien copié'); } catch (e) { toast('Copie impossible ici : sélectionnez le lien'); } },
+  slackshare: () => { closeSheet(); toast('Message Slack prêt avec le lien (démo)'); },
+  minv: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); const again = m.st === 'inv'; m.st = 'inv'; save(); toast((again ? 'Relance envoyée à ' : 'Invitation envoyée à ') + firstName(m.n) + ' (démo)'); render(); },
+  mok: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); m.st = 'on'; save(); toast(firstName(m.n) + ' fait maintenant partie de l\'équipe'); render(); },
+  mdel: t => { const tm = teamOf(me().id); const i = tm.findIndex(x => x.n === t.dataset.n); if (i >= 0) tm.splice(i, 1); save(); closeSheet(); toast(t.dataset.m || 'Retiré·e de l\'équipe'); render(); },
+  mref: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); m.ref = !m.ref; save(); closeSheet(); toast(m.ref ? firstName(m.n) + ' devient référent·e' : firstName(m.n) + ' n\'est plus référent·e'); render(); },
+  mmenu: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); sheet(`<div class="col g12"><h2>${esc(m.n)}</h2><button class="btn out" data-act="mref" data-n="${esc(m.n)}">${m.ref ? 'Retirer le rôle de référent·e' : 'Rendre référent·e'}</button><button class="btn out" data-act="mdel" data-n="${esc(m.n)}" data-m="${esc(firstName(m.n))} a quitté l'équipe, son accès est fermé" style="color:var(--rust);border-color:var(--rust)">A quitté la structure</button><button class="btn ghost" data-act="close">Annuler</button></div>`); },
+  madd: () => sheet(`<form class="col g14" data-form="madd"><h2>Ajouter quelqu'un</h2><div class="field"><label for="an">Prénom et nom</label><input id="an" required></div><div class="field"><label for="ae">E-mail</label><input id="ae" type="email" inputmode="email" required></div><button class="btn" type="submit">Envoyer l'invitation</button><p class="xs muted">Intermède ajoute la personne à la liste des résident·e·s.</p></form>`),
   pick: t => { S.pending = Object.assign(S.pending || { via: 'slack' }, { structure: t.dataset.id, name: null }); save(); },
   claim: t => {
     const o = BYID[t.dataset.id]; const nm = t.dataset.nm;
+    const tm = teamOf(o.id); let m = tm.find(x => norm(x.n) === norm(nm));
+    if (!m) { m = { n: nm, st: 'on', ref: false }; tm.unshift(m); }
+    m.st = 'on'; if (!tm.some(x => x.ref)) m.ref = true;
+    if (o.id === 'bouillon' && !tm.some(x => x.st === 'pend') && !(S.pending && S.pending.invited)) tm.push({ n: 'Camille R.', st: 'pend', via: 'Slack', ref: false });
     S.user = { name: nm, first: firstName(nm), structure: o.id, via: (S.pending && S.pending.via) || 'slack' };
-    S.fiche = { status: 'imp' }; delete S.cf; save();
+    S.fiche = { status: 'imp' }; delete S.cf; delete S.pending; save();
     const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     go(standalone ? 'accueil' : 'installer');
   },
@@ -548,7 +638,7 @@ document.addEventListener('input', e => {
     const ins = [...t.closest('[data-otp]').querySelectorAll('input')];
     if (t.value && t.nextElementSibling) t.nextElementSibling.focus();
     const code = ins.map(i => i.value).join('');
-    if (code.length === 6) { S.pending = { via: 'mail', structure: 'bouillon' }; save(); setTimeout(() => go('structure'), 250); }
+    if (code.length === 6) { S.pending = Object.assign({ structure: 'bouillon' }, S.pending && S.pending.invited ? S.pending : {}, { via: 'mail' }); save(); setTimeout(() => go('structure'), 250); }
   }
 });
 document.addEventListener('keydown', e => {
@@ -559,12 +649,14 @@ document.addEventListener('paste', e => {
   const t = e.target; if (!(t.closest && t.closest('[data-otp]'))) return;
   const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); if (!d) return; e.preventDefault();
   [...t.closest('[data-otp]').querySelectorAll('input')].forEach((i, k) => { i.value = d[k] || ''; });
-  if (d.length === 6) { S.pending = { via: 'mail', structure: 'bouillon' }; save(); go('structure'); }
+  if (d.length === 6) { S.pending = Object.assign({ structure: 'bouillon' }, S.pending && S.pending.invited ? S.pending : {}, { via: 'mail' }); save(); go('structure'); }
 });
 document.addEventListener('submit', e => {
   const f = e.target, k = f.dataset.form; if (!k) return; e.preventDefault();
   if (k === 'email') { const v = f.querySelector('#em').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('Adresse e-mail incomplète'); return; } S.email = v; save(); go('code'); }
   if (k === 'signal') { closeSheet(); toast('Signalement envoyé à Intermède'); }
+  if (k === 'whoadd') { const v = f.querySelector('#wn').value.trim(); if (!v) return; S.pending.name = v; save(); closeSheet(); render(); }
+  if (k === 'madd') { const n = f.querySelector('#an').value.trim(); if (!n) return; teamOf(me().id).push({ n, st: 'inv', ref: false }); save(); closeSheet(); toast('Invitation envoyée à ' + firstName(n) + ' (démo)'); render(); }
   if (k === 'book') {
     const ext = f.querySelector('.sw').getAttribute('aria-checked') === 'true';
     S.bookings.push({ k: R.sel.room + R.day + R.sel.slot, room: R.sel.room, date: R.day, slot: R.sel.slot, obj: f.querySelector('#obj').value, ext });
