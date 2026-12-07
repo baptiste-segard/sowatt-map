@@ -49,7 +49,10 @@ const P = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
-  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>'
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  badge: '<rect x="5" y="2.5" width="14" height="19" rx="3"/><path d="M10 6h4"/><circle cx="12" cy="12" r="2.6"/><path d="M8.5 18c.6-1.6 1.9-2.4 3.5-2.4s2.9.8 3.5 2.4"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'
 };
 const ic = (n, s = 22, w = 2.2, extra = '') => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${P[n]}</svg>`;
 const BURST_D = 'M100 8 118 62 178 30 146 84 196 104 140 118 170 176 112 140 92 196 80 136 22 166 56 112 4 90 64 76 36 22 88 58Z';
@@ -62,7 +65,7 @@ const CATBG = { ART: '#FDE3D9', ATELIER: '#FCEFC7', ARTISANAT: '#F6DDEB', ASSO: 
 const FLOORS = [['RDC', 'RDC', 0], ['R1', '1er', 1], ['R2', '2e', 2], ['R3', '3e', 3]];
 const FL_SHORT = { RDC: 'RDC', R1: '1er', R2: '2e', R3: '3e', SS: 'Sous-sol', COUR: 'Cour', B: 'Bât. B' };
 const ROOMS = ['s012', 's171', 's013', 's011', 's010', 's009', 's008', 'foyer'];
-const SLOTS = [['m', 'Matin', '8 h – 12 h'], ['a', 'Après-midi', '13 h – 18 h'], ['s', 'Soir', '18 h – 22 h']];
+const SLOTS = [['m', 'Matin', '8 h – 12 h'], ['a', 'Après-midi', '13 h – 18 h'], ['s', 'Soir', '18 h – 22 h']];
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return Math.abs(h); };
 const initials = n => (n || '?').replace(/\(.*?\)/g, '').split(/[\s'’&-]+/).filter(w => /[A-Za-zÀ-ÿ]/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 const people = o => {
@@ -100,17 +103,28 @@ const tabs = cur => `<nav class="tabs" aria-label="Navigation principale">${[
   ['accueil', 'home', 'Accueil'], ['annuaire', 'users', 'Annuaire'], ['lieu', 'building', 'Le lieu'], ['reserver', 'cal', 'Salles'], ['moi', 'user', 'Moi']
 ].map(([h, i, l]) => `<a href="#${h}" ${cur === h ? 'aria-current="page"' : ''}>${ic(i, 24)}${l}</a>`).join('')}</nav>`;
 const backBtn = (to, label = 'Retour') => `<a class="ib" href="#${to}" aria-label="${label}" style="margin-left:-10px">${ic('back', 24, 2.4)}</a>`;
+/* typographie française : espaces insécables avant ? ! ; : dans les textes affichés */
+const FR = t => t.replace(/ ([?!;»])/g, '\u202f$1').replace(/« /g, '«\u202f').replace(/ :(?=\s|$)/g, '\u00a0:');
+function frTypo(root) {
+  if (!root) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { if (n.parentElement && /^(SCRIPT|STYLE|CODE)$/.test(n.parentElement.tagName)) continue; const v = FR(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+  root.querySelectorAll('[placeholder]').forEach(e => e.placeholder = FR(e.placeholder));
+}
 let toastT;
-const toast = m => { document.querySelector('.toast')?.remove(); clearTimeout(toastT); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = m; document.body.appendChild(t); toastT = setTimeout(() => t.remove(), 2600); };
+const toast = m => { document.querySelector('.toast')?.remove(); clearTimeout(toastT); const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = FR(m); document.body.appendChild(t); toastT = setTimeout(() => t.remove(), 2600); };
 const sheet = html => {
   closeSheet();
   const bg = document.createElement('div'); bg.className = 'sheet-bg';
-  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
+  sheetFrom = document.activeElement;
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${html}</div>`;
   bg.addEventListener('click', e => { if (e.target === bg) closeSheet(); });
-  document.body.appendChild(bg);
-  bg.querySelector('button, a, input, textarea')?.focus();
+  document.body.appendChild(bg); frTypo(bg);
+  const sh = bg.querySelector('.sheet'), h = sh.querySelector('h2'); if (h) { h.id = 'shT'; sh.setAttribute('aria-labelledby', 'shT'); }
+  sh.focus({ preventScroll: true });
 };
-const closeSheet = () => document.querySelector('.sheet-bg')?.remove();
+let sheetFrom = null;
+const closeSheet = () => { const b = document.querySelector('.sheet-bg'); if (!b) return; b.remove(); if (sheetFrom && document.body.contains(sheetFrom)) sheetFrom.focus({ preventScroll: true }); sheetFrom = null; };
 const go = h => { if (location.hash === '#' + h) render(); else location.hash = h; };
 
 /* ---------- écrans : entrée ---------- */
@@ -123,7 +137,7 @@ function vConnexion() {
     <h1 style="position:relative;margin-top:28px;font-size:clamp(42px,12vw,54px);line-height:.95;transform:rotate(-4deg);transform-origin:left center" tabindex="-1">Tout le<br>So Watt<br>dans votre<br>poche</h1>
   </div>
   <div class="grow col pad g16" style="padding-top:22px">
-    <p style="color:var(--ink2)">L'annuaire des 100 structures, le plan, les salles et la vie du lieu. Réservé aux résident·e·s.</p>
+    <p style="color:var(--ink2)">L'annuaire des 100 structures, le plan, les salles et la vie du lieu. Réservé aux résident·e·s.</p>
     <div class="grow"></div>
     <div class="col g12">
       <button class="btn" data-act="slack">${ic('hash')}Continuer avec Slack</button>
@@ -165,11 +179,11 @@ function vCode() {
     <h1 tabindex="-1" style="margin-top:18px;font-size:36px">Regardez vos e‑mails</h1>
     <p class="muted" style="margin-top:10px">Un lien et un code sont partis vers <b style="color:var(--navy)">${esc(maskMail(S.email))}</b>.</p>
     <p class="b" style="margin-top:24px">Tapez le code reçu</p>
-    <div class="otp" style="margin-top:10px" data-otp>${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" maxlength="1" aria-label="Chiffre ${i + 1}" ${i === 0 ? 'autocomplete="one-time-code"' : ''}>`).join('')}</div>
+    <div class="otp" style="margin-top:10px" data-otp>${[0, 1, 2, 3, 4, 5].map(i => `<input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Chiffre ${i + 1}" ${i === 0 ? 'autocomplete="one-time-code"' : ''}>`).join('')}</div>
     <div class="row g10" style="margin-top:16px;align-items:flex-start;padding:14px;border-radius:14px;background:var(--cream)">${ic('info', 20, 2.2, 'style="flex:none;margin-top:2px;color:var(--muted)"')}<p class="small" style="color:var(--ink2)">Appli installée ? Tapez le code ici : vous restez dans l'appli, sans repasser par le navigateur.</p></div>
     <div class="grow"></div>
     <div class="col" style="align-items:center;gap:2px;margin-top:20px">
-      <p class="small muted">Code valable 15 minutes</p>
+      <p class="small muted">Code valable 15 minutes</p>
       <button class="btn ghost" data-act="resend" id="resend" style="width:auto">Renvoyer le code</button>
       <a href="#email" class="b small" style="min-height:44px;display:flex;align-items:center">Changer d'adresse e-mail</a>
       <p class="demo">Prototype : n'importe quel code à 6 chiffres fonctionne.</p>
@@ -181,16 +195,17 @@ function vStructure() {
   const o = BYID[sid] || O[0];
   const invited = S.pending && S.pending.invited;
   const team = people(o);
-  const free = teamOf(sid).filter(m => m.st !== 'on');
-  const nm = (S.pending && S.pending.name) || (invited && free[0] ? free[0].n : (sid === 'bouillon' ? 'Estelle Demangeat' : team[0] || 'Résident·e'));
+  const inviter = inviterOf(sid);
+  const free = teamOf(sid).filter(m => m.st !== 'on' && m.n !== inviter);
+  const nm = (S.pending && S.pending.name) || (invited ? null : (sid === 'bouillon' ? 'Estelle Demangeat' : team[0] || 'Résident·e'));
   const via = S.pending && S.pending.via === 'mail' ? 'Connecté·e par e-mail' : 'Connecté·e avec Slack';
   return `<div class="scr pad col">
     <div class="prog" aria-label="Étape 1 sur 2"><i class="on"></i><i></i></div>
-    <div class="row g12" style="margin-top:24px"><span class="av" style="width:48px;height:48px;background:var(--orange)">${esc(initials(nm))}</span><div><p class="small muted">${via}</p><p class="b">${esc(nm)}</p></div></div>
+    <div class="row g12" style="margin-top:24px"><span class="av" style="width:48px;height:48px;background:var(--orange)">${nm ? esc(initials(nm)) : ic('user', 22)}</span><div><p class="small muted">${via}</p><p class="b">${nm ? esc(nm) : 'Choisissez votre nom ci-dessous'}</p></div></div>
     ${invited ? `<p class="badge st-rev" style="margin-top:20px;width:fit-content">${ic('users', 15, 2.6)}Invitation de ${esc(inviterOf(sid))}</p>` : ''}
     <h1 tabindex="-1" style="margin-top:${invited ? 12 : 22}px;font-size:34px">${invited ? `Bienvenue chez ${esc(o.name)}` : `Bienvenue, ${esc(firstName(nm))}. C'est bien votre structure ?`}</h1>
     <p class="muted" style="margin-top:10px">${invited ? 'Votre lien vous relie directement à la structure. Il reste à dire qui vous êtes.' : 'Votre adresse figure dans la liste des résident·e·s tenue par Intermède.'}</p>
-    ${invited && free.length ? `<fieldset style="border:0;padding:0;margin:18px 0 0" class="col g8"><legend class="b" style="margin-bottom:8px">Qui êtes-vous ?</legend>${free.map(m => `<button class="row g12" data-act="whoami" data-n="${esc(m.n)}" aria-pressed="${m.n === nm}" style="min-height:52px;padding:0 14px;border-radius:14px;cursor:pointer;text-align:left;border:${m.n === nm ? '2px solid var(--navy)' : '1.5px solid var(--line2)'};background:${m.n === nm ? 'var(--paper)' : '#fff'}"><span class="av" style="width:34px;height:34px;font-size:12px">${esc(initials(m.n))}</span><span class="grow b">${esc(m.n)}</span>${m.n === nm ? ic('check', 20, 2.8) : ''}</button>`).join('')}<button class="btn ghost sm" data-act="whoadd" style="align-self:flex-start;color:var(--rust)">Je ne suis pas dans la liste</button></fieldset>` : ''}
+    ${invited && free.length ? `<fieldset style="border:0;padding:0;margin:18px 0 0" class="col g8"><legend class="b" style="margin-bottom:8px">Qui êtes-vous ?</legend>${free.map(m => `<button class="row g12" data-act="whoami" data-n="${esc(m.n)}" aria-pressed="${m.n === nm}" style="min-height:52px;padding:0 14px;border-radius:14px;cursor:pointer;text-align:left;border:${m.n === nm ? '2px solid var(--navy)' : '1.5px solid var(--line2)'};background:${m.n === nm ? 'var(--paper)' : '#fff'}"><span class="av" style="width:34px;height:34px;font-size:12px">${esc(initials(m.n))}</span><span class="grow b">${esc(m.n)}</span>${m.n === nm ? ic('check', 20, 2.8) : ''}</button>`).join('')}<button class="btn ghost sm" data-act="whoadd" style="align-self:flex-start;color:var(--rust);padding-left:0">Je ne suis pas dans la liste</button></fieldset>` : ''}
     <div class="col g14" style="margin-top:20px;border:1.5px solid var(--line);border-radius:18px;padding:16px">
       <div class="row g14">${logo(o, 56, 14)}<div><p class="disp" style="font-size:22px;text-transform:none;letter-spacing:.01em">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)} · ${esc(FL_SHORT[o.floor] || '')}</p></div></div>
       <div class="row g8" style="padding:10px 12px;border-radius:12px;background:var(--cream)"><span style="width:10px;height:10px;border-radius:50%;border:2px solid var(--muted);flex:none"></span><p class="small" style="color:var(--ink2)"><b style="color:var(--navy)">Fiche importée.</b> Reprise du tableur d'Intermède, pas encore confirmée par l'équipe.</p></div>
@@ -198,9 +213,9 @@ function vStructure() {
     </div>
     <div class="grow" style="min-height:20px"></div>
     <div class="col g10">
-      <button class="btn" data-act="claim" data-id="${esc(o.id)}" data-nm="${esc(nm)}">${invited ? `Rejoindre ${esc(o.name)}` : 'Oui, c\'est ma structure'}</button>
+      <button class="btn" data-act="claim" data-id="${esc(o.id)}" data-nm="${esc(nm || '')}" ${nm ? '' : 'disabled'}>${invited ? `Rejoindre ${esc(o.name)}` : 'Oui, c\'est ma structure'}</button>
       ${invited ? '' : '<a class="btn out" href="#choisir" style="min-height:52px;font-size:16px">Non, je suis dans une autre structure</a>'}
-      <p class="xs muted" style="text-align:center">Vous pourrez confirmer la fiche plus tard, en 5 minutes, ou laisser une ou un collègue s'en charger.</p>
+      <p class="xs muted" style="text-align:center">Vous pourrez confirmer la fiche plus tard, en 5 minutes, ou laisser une ou un collègue s'en charger.</p>
     </div>
   </div>`;
 }
@@ -211,7 +226,7 @@ function vRejoindre(id) {
     ${burst(260, '#FA643C', 'position:absolute;right:-80px;top:-40px')}
     ${zz(110, '#0B3049', 'position:absolute;left:24px;bottom:18px')}
     <div style="position:relative;width:96px;height:96px;border-radius:50%;background:var(--cream);display:flex;align-items:center;justify-content:center"><img src="brand/logo.png" alt="So Watt !" style="width:78px"></div>
-    <p class="b" style="position:relative;margin-top:20px">${esc(inviterOf(id))} vous invite</p>
+    <p class="b" style="position:relative;margin-top:20px;max-width:62%">${esc(inviterOf(id))} vous invite</p>
     <h1 tabindex="-1" style="position:relative;margin-top:6px;font-size:40px">Rejoignez ${esc(o.name)} sur l'appli</h1>
   </div>
   <div class="grow col pad g16" style="padding-top:20px">
@@ -221,7 +236,7 @@ function vRejoindre(id) {
     <div class="col g12">
       <button class="btn" data-act="joinslack" data-id="${esc(id)}">${ic('hash')}Continuer avec Slack</button>
       <button class="btn out" data-act="joinmail" data-id="${esc(id)}">${ic('mail')}Recevoir un lien par e-mail</button>
-      <p class="demo">Lien valable 14 jours, réservé à cette structure.</p>
+      <p class="demo">Lien valable 14 jours, réservé à cette structure.</p>
     </div>
   </div></div>`;
 }
@@ -238,6 +253,75 @@ function pickList(q) {
   const n = norm(q);
   return O.filter(o => !n || norm(o.name + ' ' + (o.people || '')).includes(n)).map(o => `<a class="it" href="#structure" data-act="pick" data-id="${esc(o.id)}">${logo(o, 40, 10)}<div class="grow"><p class="b">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)}</p></div>${ic('chev', 20, 2.2, 'style="color:var(--muted)"')}</a>`).join('');
 }
+/* ---------- onboarding : pourquoi cette démarche ---------- */
+function vPourquoi() {
+  const to = S.whyTo || 'connexion';
+  const inv = to.startsWith('rejoindre-') ? BYID[to.slice(10)] : null;
+  const logged = !!S.user;
+  const slide = (bg, art, body) => `<section aria-roledescription="diapositive"><div style="position:relative;flex:none;height:min(30vh,250px);background:${bg};overflow:hidden;padding-top:env(safe-area-inset-top)">${art}</div><div class="col g14 pad" style="padding-top:22px">${body}</div></section>`;
+  const why = (icn, col, bg, t, d) => `<div class="why"><span style="background:${bg};color:${col}">${ic(icn, 20, 2.4)}</span><div><p class="b">${t}</p><p class="small" style="color:var(--ink2);margin-top:2px">${d}</p></div></div>`;
+  const s1 = slide('var(--orange)', `${burst(280, '#4AAA83', 'position:absolute;right:-70px;top:30px')}${zz(110, '#0B3049', 'position:absolute;left:24px;bottom:22px')}<div style="position:absolute;left:24px;top:calc(env(safe-area-inset-top) + 34px);display:flex;align-items:flex-end;gap:2px"><span class="disp" style="font-size:96px;line-height:.8;color:var(--navy)">100</span></div><p class="disp" style="position:absolute;left:26px;top:calc(env(safe-area-inset-top) + 126px);font-size:22px;color:var(--navy);transform:rotate(-3deg)">structures,<br>un seul lieu</p>`,
+    `<p class="small b" style="color:var(--rust)">${inv ? esc(inviterOf(inv.id)) + ' vous invite · ' : ''}Pourquoi cette appli ?</p>
+     <h1 tabindex="-1" style="font-size:32px">On se croise tous les jours sans vraiment se connaître</h1>
+     <p style="color:var(--ink2)">Au So Watt, une graphiste travaille à deux portes d'un studio son, une association cherche l'atelier qui saura réparer ses objets. L'appli rend ces savoir-faire visibles, pour que les collaborations naissent ici plutôt qu'ailleurs.</p>`);
+  const s2 = slide('var(--green)', `${burst(240, '#FA643C', 'position:absolute;left:-60px;top:20px')}<div style="position:absolute;right:24px;top:calc(env(safe-area-inset-top) + 40px);display:flex;flex-direction:column;gap:10px;width:62%">${['Annuaire', 'Plan des étages', 'Salles', 'Badges'].map((t, i) => `<span style="background:var(--cream);color:var(--navy);border-radius:14px;padding:10px 14px;font-weight:800;font-size:14px;transform:rotate(${[-2, 1.5, -1, 2][i]}deg);box-shadow:0 3px 10px rgba(11,48,73,.15)">${t}</span>`).join('')}</div>`,
+    `<p class="small b" style="color:var(--rust)">Ce que vous y gagnez</p>
+     <h1 tabindex="-1" style="font-size:32px">Le quotidien du lieu, au même endroit</h1>
+     <div class="col g12">${why('users', 'var(--okt)', 'var(--oksoft)', 'Trouver qui fait quoi', 'Une structure, une personne, un savoir-faire : en deux secondes, et où la trouver dans le bâtiment.')}
+     ${why('cal', 'var(--rust)', 'var(--osoft)', 'Réserver une salle', 'Sans courir après le planning sur la porte.')}
+     ${why('badge', 'var(--navy)', 'var(--cream)', 'Gérer les badges', 'Demander un badge, déclarer une perte, le rendre au départ.')}</div>`);
+  const s3 = slide('var(--navy)', `${burst(220, '#FA643C', 'position:absolute;right:-50px;top:-30px')}${zz(110, '#4AAA83', 'position:absolute;left:24px;bottom:24px')}<div style="position:absolute;left:24px;top:calc(env(safe-area-inset-top) + 40px);width:88px;height:88px;border-radius:24px;background:var(--cream);display:flex;align-items:center;justify-content:center;color:var(--navy)">${ic('check', 44, 3)}</div>`,
+    `<p class="small b" style="color:var(--rust)">Ce qu'on vous demande</p>
+     <h1 tabindex="-1" style="font-size:32px">5 minutes pour une fiche juste</h1>
+     <p style="color:var(--ink2)">Les fiches viennent du tableur d'Intermède : certaines sont datées ou incomplètes. Personne ne connaît votre activité mieux que vous.</p>
+     <ol class="col g10" style="list-style:none;padding:0;margin:0">${['Vous relisez la fiche de votre structure', 'Vous reliez vos collègues avec un lien', 'Intermède relit, la fiche passe en couleur'].map((t, i) => `<li class="row g12"><span style="width:28px;height:28px;flex:none;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center">${i + 1}</span><p style="font-size:15px">${t}</p></li>`).join('')}</ol>`);
+  const s4 = slide('var(--cream)', `${burst(200, '#4AAA83', 'position:absolute;left:calc(50% - 100px);top:calc(env(safe-area-inset-top) + 20px)')}<div style="position:absolute;left:calc(50% - 34px);top:calc(env(safe-area-inset-top) + 86px);color:var(--navy)">${ic('lock', 68, 2.4)}</div>`,
+    `<p class="small b" style="color:var(--rust)">Vos informations</p>
+     <h1 tabindex="-1" style="font-size:32px">Entre résident·e·s, et c'est vous qui choisissez</h1>
+     <div class="col g12">${why('lock', 'var(--navy)', 'var(--cream)', 'Réservée aux résident·e·s', 'On entre avec le Slack du So Watt ou l\'e-mail donné à Intermède. Pas de store, pas de public.')}
+     ${why('eye', 'var(--okt)', 'var(--oksoft)', 'Vous décidez de ce qui s\'affiche', 'Photo, e-mail, téléphone : chacun s\'active ou se masque, à tout moment.')}
+     ${why('globe', 'var(--rust)', 'var(--osoft)', 'La carte publique reste sobre', 'Nom et activité seulement, jamais vos contacts.')}</div>
+     <p class="xs muted">Quand vous quittez le lieu, votre accès se ferme. Une question : Marie ou Zoé, chez Intermède.</p>`);
+  const n = 4, end = logged ? 'Revenir à l\'appli' : inv ? `Rejoindre ${inv.name}` : 'Me connecter';
+  return `<div class="scr" style="background:#fff;flex:none;height:100dvh;min-height:0;overflow:hidden;position:relative">
+    <button class="btn ghost sm" data-act="whyskip" style="position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 10px);z-index:3;width:auto;color:var(--navy);background:rgba(255,255,255,.85)">${logged ? 'Fermer' : 'Passer'}</button>
+    <div class="ob" id="ob" aria-label="Pourquoi cette appli, ${n} écrans">${s1}${s2}${s3}${s4}</div>
+    <div class="col g14" style="flex:none;padding:12px 20px calc(env(safe-area-inset-bottom) + 16px);border-top:1px solid var(--line)">
+      <div class="obd" id="obd" aria-hidden="true">${[...Array(n)].map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
+      <button class="btn" data-act="whynext" id="obn" data-end="${esc(end)}">Suivant</button>
+    </div></div>`;
+}
+function obSync() {
+  const ob = document.getElementById('ob'); if (!ob) return;
+  const i = Math.round(ob.scrollLeft / ob.clientWidth), n = ob.children.length;
+  document.querySelectorAll('#obd i').forEach((d, k) => d.classList.toggle('on', k === i));
+  const b = document.getElementById('obn'); b.textContent = i >= n - 1 ? b.dataset.end : 'Suivant';
+  [...ob.children].forEach((sec, k) => sec.setAttribute('aria-hidden', k !== i));
+}
+const whyDone = () => { S.seenWhy = true; const to = S.whyTo || 'connexion'; delete S.whyTo; save(); go(S.user ? 'moi' : to); };
+
+/* ---------- badges ---------- */
+const BST = { none: ['Pas de badge', 'var(--muted)'], ask: ['Demande envoyée', 'var(--rust)'], on: ['Actif', 'var(--okt)'], lost: ['Déclaré perdu · désactivé', 'var(--rust)'], ret: ['À rendre à Intermède', 'var(--rust)'] };
+const myBadge = () => { S.badge = S.badge || { st: 'none' }; return S.badge; };
+const badgeOfMember = m => (S.user && m.n === S.user.name) ? myBadge().st : m.b || (m.st === 'on' || m.st === 'inv' ? (hash(m.n) % 5 ? 'on' : 'none') : 'none');
+function badgeCard() {
+  const b = myBadge(), s = BST[b.st];
+  const act = b.st === 'none' ? `<button class="btn sm" data-act="bask">Demander un badge</button>`
+    : b.st === 'ask' ? `<p class="xs muted">Intermède vous prévient quand il est prêt, à retirer à l'accueil.</p>`
+    : b.st === 'on' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn out sm" style="width:100%" data-act="blost">Perdu ou volé</button><button class="btn ghost sm" style="width:100%" data-act="bret">Je pars du lieu</button></div>`
+    : b.st === 'lost' ? `<button class="btn sm" data-act="bask" data-r="Remplacement">Demander un remplacement</button>`
+    : `<p class="xs muted">Déposez-le à Intermède (RDC) ou dans la boîte du hall.</p>`;
+  return `<section class="card col g12" style="padding:16px"><div class="row g12"><span class="logo" style="width:44px;height:44px;background:${b.st === 'on' ? 'var(--navy)' : 'var(--cream)'};color:${b.st === 'on' ? '#fff' : 'var(--navy)'}">${ic('badge', 22)}</span><div class="grow"><p class="b">Mon badge</p><p class="xs" style="color:${s[1]};font-weight:700">${s[0]}${b.num ? ' · n° ' + esc(b.num) : ''}</p></div></div>${act}
+    <p class="xs muted">L'appli gère les demandes. Ouvrir les portes avec le téléphone dépend du système de contrôle d'accès : à l'étude avec Intermède.</p></section>`;
+}
+function badgeAskSheet(r) {
+  sheet(`<form class="col g14" data-form="bask"><h2>Demander un badge</h2>
+    <div class="chips" style="margin:0;padding:0;flex-wrap:wrap" role="group" aria-label="Motif">${['Arrivée', 'Remplacement', 'Badge supplémentaire'].map(c => `<button type="button" class="chip" data-act="chip1" aria-pressed="${c === (r || 'Arrivée')}">${c}</button>`).join('')}</div>
+    <div class="field"><label for="bm">Précision (facultatif)</label><input id="bm" placeholder="Horaires particuliers, accès week-end…"></div>
+    <p class="xs muted">Intermède reçoit la demande avec votre nom et votre structure. Pas besoin d'écrire un mail.</p>
+    <button class="btn" type="submit">Envoyer à Intermède</button><button type="button" class="btn ghost" data-act="close">Annuler</button></form>`);
+}
+
 function vInstaller() {
   const ios = S.os ? S.os === 'ios' : /iPhone|iPad|iPod/.test(navigator.userAgent) || !/Android/.test(navigator.userAgent);
   const steps = ios
@@ -253,9 +337,9 @@ function vInstaller() {
     </div>
     <h1 tabindex="-1" style="margin-top:22px;font-size:34px">Gardez le So Watt à portée de pouce</h1>
     <p class="muted" style="margin-top:8px">Une icône sur votre écran d'accueil, sans passer par un store.</p>
-    <div role="tablist" aria-label="Téléphone" class="row" style="margin-top:16px;padding:4px;border-radius:12px;background:var(--cream)">
-      <button role="tab" aria-selected="${ios}" data-act="os" data-os="ios" style="flex:1;height:40px;border:0;border-radius:9px;font-weight:800;cursor:pointer;background:${ios ? '#fff' : 'transparent'};color:${ios ? 'var(--navy)' : 'var(--muted)'}">iPhone</button>
-      <button role="tab" aria-selected="${!ios}" data-act="os" data-os="and" style="flex:1;height:40px;border:0;border-radius:9px;font-weight:800;cursor:pointer;background:${!ios ? '#fff' : 'transparent'};color:${!ios ? 'var(--navy)' : 'var(--muted)'}">Android</button>
+    <div role="group" aria-label="Téléphone" class="row" style="margin-top:16px;padding:4px;border-radius:12px;background:var(--cream)">
+      <button aria-pressed="${ios}" data-act="os" data-os="ios" style="flex:1;height:44px;border:0;border-radius:9px;font-weight:800;cursor:pointer;background:${ios ? '#fff' : 'transparent'};color:${ios ? 'var(--navy)' : 'var(--muted)'}">iPhone</button>
+      <button aria-pressed="${!ios}" data-act="os" data-os="and" style="flex:1;height:44px;border:0;border-radius:9px;font-weight:800;cursor:pointer;background:${!ios ? '#fff' : 'transparent'};color:${!ios ? 'var(--navy)' : 'var(--muted)'}">Android</button>
     </div>
     <ol class="col g12" style="margin:16px 0 0;padding:0;list-style:none">${steps.map((s, i) => `<li class="row g12"><span style="width:30px;height:30px;flex:none;border-radius:50%;background:var(--osoft);color:var(--rust);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center">${i + 1}</span><p style="font-size:15px">${s}</p></li>`).join('')}</ol>
     ${ios ? `<div class="row g10" style="margin-top:16px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:1.5px dashed var(--line2)">${ic('chat', 20, 2.2, 'style="flex:none;margin-top:1px;color:var(--rust)"')}<p class="small" style="color:var(--ink2)">Ouvert depuis Slack ? Touchez d'abord <b style="color:var(--navy)">•••</b> puis <b style="color:var(--navy)">Ouvrir dans Safari</b>.</p></div>` : ''}
@@ -270,8 +354,27 @@ function vInstaller() {
 /* ---------- écrans : au quotidien ---------- */
 function upcomingEvents() {
   const out = [];
-  O.forEach(o => (o.agenda || []).forEach(a => { if ((a.end || '') >= TODAY_ISO) out.push({ a, o }); }));
-  return out.sort((x, y) => (x.a.end < y.a.end ? -1 : 1));
+  O.forEach(o => (o.agenda || []).forEach(a => { if ((a.end || '') >= TODAY_ISO && /^\d{4}-\d{2}/.test(a.date || '') && !/en préparation/i.test(a.quoi || '')) out.push({ a, o }); }));
+  return out.sort((x, y) => (x.a.date < y.a.date ? -1 : 1));
+}
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+function evDate(a) {
+  const parts = String(a.date || '').split('/'), p = parts[0].split('-').map(Number);
+  if (!p[1]) return { big: String(p[0]), small: 'date à venir' };
+  const mo = MOIS[p[1] - 1], yr = p[0] !== TODAY.getFullYear() ? ' ' + p[0] : '';
+  if (!p[2]) return { big: mo.replace('.', ''), small: yr.trim() || 'ce mois-ci' };
+  if (parts.length > 2) return { big: String(p[2]), small: mo + ' +' + (parts.length - 1) };
+  return { big: parts[1] ? `${p[2]}–${+parts[1]}` : String(p[2]), small: mo + yr };
+}
+function evCard(a, o) {
+  const d = evDate(a), home = !a.lieu || /so ?watt/i.test(a.lieu);
+  const t = (a.quoi || '').replace(/\s+(\d{1,2}h\d{0,2})$/i, '');
+  const hr = ((a.quoi || '').match(/(\d{1,2}h\d{0,2})$/i) || [])[1];
+  return `<a href="#fiche-${esc(o.id)}" class="evc" title="${esc(a.quoi)}">
+    <div class="evd"><span class="disp">${esc(d.big)}</span><span>${esc(d.small)}</span></div>
+    <div class="evb"><p class="evt">${esc(t)}</p>
+      <p class="evl">${ic(home ? 'building' : 'pin', 14, 2.4)}<span>${home ? 'Au So Watt' : esc(cap1(a.lieu))}${hr ? ' · ' + esc(hr) : ''}</span></p>
+      <p class="evo">${logo(o, 22, 6)}<span>${esc(o.name)}</span></p></div></a>`;
 }
 function myBookings() { return S.bookings.filter(b => b.date >= TODAY_ISO).sort((a, b) => (a.date + a.slot < b.date + b.slot ? -1 : 1)); }
 const roomById = id => C.find(c => c.id === id);
@@ -280,7 +383,7 @@ function vAccueil() {
   const u = S.user, o = me(), st = o ? statusOf(o) : 'imp';
   const ev = upcomingEvents(), bk = myBookings();
   const cta = !o ? '' : st === 'imp'
-    ? `<a href="#confirmer" class="row g14" style="padding:16px;border-radius:18px;background:var(--navy);color:#fff;text-decoration:none">${logo(o, 48)}<div class="grow"><p class="b">Confirmez la fiche ${esc(o.name)}</p><p class="small" style="color:#CFC3B8">5 minutes · elle reste pâle sur la carte d'ici là</p></div>${ic('chev', 20, 2.4)}</a>`
+    ? `<a href="#confirmer" class="row g14" style="padding:16px;border-radius:18px;background:var(--navy);color:#fff;text-decoration:none">${logo(o, 48)}<div class="grow"><p class="b">Confirmez la fiche ${esc(o.name)}</p><p class="small" style="color:#CFC3B8">5 minutes · elle reste pâle sur la carte d'ici là</p></div>${ic('chev', 20, 2.4)}</a>`
     : st === 'rev'
       ? `<a href="#fiche-${esc(o.id)}" class="row g14 card" style="text-decoration:none;color:inherit;border:1.5px solid var(--osoft)">${logo(o, 48)}<div class="grow"><p class="b">Fiche envoyée à Intermède</p><p class="small muted">En relecture · réf. ${esc(S.fiche.ref || '')}</p></div></a>` : '';
   return `<div class="scr" style="background:var(--paper)"><div class="grow col pad g16">
@@ -288,19 +391,20 @@ function vAccueil() {
       <div><p class="small muted">${esc(cap1(fmtLong(TODAY)))}</p><h1 tabindex="-1" style="margin-top:2px">Bonjour ${esc(u.first)}</h1>${zz(70, '#FA643C', 'margin-top:8px')}</div>
       <button class="ib w" data-act="bell" aria-label="Notifications" style="position:relative">${ic('bell')}<span style="position:absolute;top:10px;right:11px;width:9px;height:9px;border-radius:50%;background:var(--orange);border:2px solid #fff"></span></button>
     </div>
-    <a href="#annuaire" class="search" style="background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--muted)">${ic('search', 20, 2.4)}<span>Une structure, une personne, un savoir-faire…</span></a>
+    <a href="#annuaire" class="search" style="background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--muted)">${ic('search', 20, 2.4)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">Structure, personne, savoir‑faire…</span></a>
     ${cta}
-    ${o && teamOf(o.id).some(m => m.st === 'none' || m.st === 'pend') && (teamOf(o.id).find(m => m.n === u.name) || {}).ref ? `<a href="#equipe" class="card row g12" style="text-decoration:none;color:inherit">${ic('users', 22, 2.2, 'style="flex:none;color:var(--okt)"')}<div class="grow"><p class="b">${teamOf(o.id).some(m => m.st === 'pend') ? 'Une personne demande à rejoindre ' + esc(o.name) : 'Reliez votre équipe'}</p><p class="small muted">${teamOf(o.id).filter(m => m.st === 'none').length} collègue${teamOf(o.id).filter(m => m.st === 'none').length > 1 ? 's' : ''} pas encore dans l'appli</p></div>${ic('chev', 20)}</a>` : ''}
+    ${o && teamOf(o.id).some(m => m.st === 'none' || m.st === 'pend') && (teamOf(o.id).find(m => m.n === u.name) || {}).ref ? `<a href="#equipe" class="card row g12" style="text-decoration:none;color:inherit">${ic('users', 22, 2.2, 'style="flex:none;color:var(--okt)"')}<div class="grow"><p class="b">${teamOf(o.id).some(m => m.st === 'pend') ? 'Une personne demande à rejoindre ' + esc(o.name) : 'Reliez votre équipe'}</p><p class="small muted">${teamOf(o.id).some(m => m.st === 'pend') ? esc(teamOf(o.id).find(m => m.st === 'pend').n) + ' · accepter ou refuser' : teamOf(o.id).filter(m => m.st === 'none').length + ' collègue' + (teamOf(o.id).filter(m => m.st === 'none').length > 1 ? 's' : '') + ' pas encore dans l\'appli'}</p></div>${ic('chev', 20)}</a>` : ''}
+    ${myBadge().st === 'none' ? `<button data-act="bask" class="card row g12" style="border:1.5px dashed var(--line2);background:transparent;text-align:left;cursor:pointer;width:100%">${ic('badge', 22, 2.2, 'style="flex:none"')}<div class="grow"><p class="b">Pas encore de badge ?</p><p class="small muted">Demandez-le ici, Intermède le prépare</p></div>${ic('chev', 20)}</button>` : ''}
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-      <a href="#reserver" class="card col g10" style="text-decoration:none;color:inherit;min-height:98px"><span style="width:38px;height:38px;border-radius:10px;background:var(--osoft);display:flex;align-items:center;justify-content:center">${ic('cal', 20)}</span><span class="b">Réserver une salle</span></a>
-      <button data-act="signal" class="card col g10" style="border:0;text-align:left;cursor:pointer;min-height:98px"><span style="width:38px;height:38px;border-radius:10px;background:var(--oksoft);color:var(--okt);display:flex;align-items:center;justify-content:center">${ic('alert', 20)}</span><span class="b">Signaler un souci</span></button>
+      <a href="#reserver" class="card col g10" style="text-decoration:none;color:inherit;min-height:98px"><span style="width:38px;height:38px;border-radius:10px;background:var(--osoft);display:flex;align-items:center;justify-content:center">${ic('cal', 20)}</span><span class="b">Réserver</span></a>
+      <button data-act="signal" class="card col g10" style="border:0;text-align:left;cursor:pointer;min-height:98px"><span style="width:38px;height:38px;border-radius:10px;background:var(--oksoft);color:var(--okt);display:flex;align-items:center;justify-content:center">${ic('alert', 20)}</span><span class="b">Signaler</span></button>
     </div>
     <section class="col g10"><h2>Mes réservations</h2>
       ${bk.length ? bk.slice(0, 3).map(b => { const c = roomById(b.room), d = fromIso(b.date), sl = SLOTS.find(s => s[0] === b.slot); return `<div class="card row g14"><div style="width:52px;flex:none;text-align:center;padding:6px 0;border-radius:12px;background:var(--cream)"><p class="xs b" style="color:var(--rust);text-transform:uppercase">${esc(d.toLocaleDateString('fr-FR', { weekday: 'short' }))}</p><p class="disp" style="font-size:22px">${d.getDate()}</p></div><div class="grow"><p class="b">${esc(c ? c.name : b.room)} · ${esc(FL_SHORT[c && c.floor] || '')}</p><p class="small muted">${esc(sl[1])}, ${esc(sl[2])}${b.ext ? ' · public extérieur' : ''}</p></div><button class="ib" data-act="unbook" data-k="${esc(b.k)}" aria-label="Annuler cette réservation">${ic('x', 20)}</button></div>`; }).join('')
       : `<a href="#reserver" class="card row g12" style="text-decoration:none;color:inherit;border:1.5px dashed var(--line2);background:transparent"><span class="muted">${ic('plus')}</span><p>Aucune réservation à venir. <b>Réserver une salle</b></p></a>`}
     </section>
-    <section class="col g10"><div class="row" style="justify-content:space-between"><h2>À venir chez les résident·e·s</h2></div>
-      ${ev.length ? `<div class="evs">${ev.map(({ a, o }) => `<a href="#fiche-${esc(o.id)}" class="card col g4" style="text-decoration:none;color:inherit"><p class="xs b" style="color:var(--rust)">${esc(a.label)}${a.lieu ? ' · ' + esc(a.lieu) : ''}</p><p class="b" style="line-height:1.3">${esc(a.quoi)}</p><p class="xs muted">${esc(o.name)}</p></a>`).join('')}</div>` : '<p class="muted small">Rien d\'annoncé pour l\'instant.</p>'}
+    <section class="col g10"><div class="row" style="justify-content:space-between;align-items:baseline"><h2>À venir chez les résident·e·s</h2></div>
+      ${ev.length ? `<ul class="evs">${ev.map(({ a, o }) => `<li>${evCard(a, o)}</li>`).join('')}</ul>` : '<p class="muted small">Rien d\'annoncé pour l\'instant.</p>'}
     </section>
   </div>${tabs('accueil')}</div>`;
 }
@@ -308,7 +412,7 @@ function signalSheet() {
   sheet(`<form class="col g14" data-form="signal"><h2>Signaler un souci</h2>
     <div class="chips" style="margin:0;padding:0;flex-wrap:wrap">${['Chauffage', 'Propreté', 'Poubelles', 'Wifi', 'Salle de réunion', 'Autre'].map((c, i) => `<button type="button" class="chip" data-act="chip1" aria-pressed="${i === 0}">${c}</button>`).join('')}</div>
     <div class="field"><label for="sg">Ce qui se passe</label><textarea id="sg" placeholder="Où, depuis quand…" required></textarea></div>
-    <button class="btn" type="submit">Envoyer à Intermède</button><p class="demo">Prototype : rien n'est envoyé.</p></form>`);
+    <button class="btn" type="submit">Envoyer à Intermède</button><button type="button" class="btn ghost" data-act="close">Annuler</button><p class="demo">Prototype : rien n'est envoyé.</p></form>`);
 }
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 let F = { q: '', cat: '', fl: '' };
@@ -317,7 +421,7 @@ function vAnnuaire() {
     <div class="row" style="justify-content:space-between;align-items:baseline"><h1 tabindex="-1">Annuaire</h1><p class="small muted" id="cnt"></p></div>
     <label class="search">${ic('search', 20, 2.4, 'style="color:var(--muted)"')}<input data-in="q" value="${esc(F.q)}" placeholder="Nom, métier, personne…" aria-label="Rechercher dans l'annuaire" autocomplete="off" type="search"></label>
     <div class="chips" role="group" aria-label="Catégorie">${[['', 'Toutes']].concat(CATS).map(([k, l]) => `<button class="chip" data-act="fcat" data-k="${k}" aria-pressed="${F.cat === k}">${l}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Étage">${[['', 'Tous les étages'], ['RDC', 'RDC'], ['R1', '1er'], ['R2', '2e'], ['R3', '3e'], ['X', 'Ailleurs']].map(([k, l]) => `<button class="chip" data-act="ffl" data-k="${k}" aria-pressed="${F.fl === k}" style="height:34px;font-size:13px">${l}</button>`).join('')}</div>
+    <div class="chips" role="group" aria-label="Étage">${[['', 'Tous les étages'], ['RDC', 'RDC'], ['R1', '1er'], ['R2', '2e'], ['R3', '3e'], ['X', 'Ailleurs']].map(([k, l]) => `<button class="chip" data-act="ffl" data-k="${k}" aria-pressed="${F.fl === k}" style="font-size:13px">${l}</button>`).join('')}</div>
   </div>
   <div class="grow" style="padding:0 20px"><div class="list" id="res"></div><p class="demo" style="padding:14px 0">Statuts de démonstration. En vrai, chaque structure confirme sa fiche.</p></div>
   ${tabs('annuaire')}</div>`;
@@ -327,8 +431,8 @@ function annList() {
   const r = O.filter(o => (!F.cat || o.cat === F.cat) && (!F.fl || (F.fl === 'X' ? !['RDC', 'R1', 'R2', 'R3'].includes(o.floor) : o.floor === F.fl))
     && (!n || norm([o.name, o.people, o.desc, o.offre, (o.themes || []).join(' '), o.catLabel].join(' ')).includes(n)));
   const c = document.getElementById('cnt'); if (c) c.textContent = r.length + (r.length > 1 ? ' structures' : ' structure');
-  return r.length ? r.map(o => { const st = STL[statusOf(o)]; const mine = S.user && o.id === S.user.structure; return `<a class="it" href="#fiche-${esc(o.id)}">${logo(o)}<div class="grow"><p class="b">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)} · ${esc(FL_SHORT[o.floor] || '')}${mine ? ' · <b style="color:var(--navy)">votre structure</b>' : ''}</p></div><span class="st" style="color:${st[2]}">${st[0]}</span></a>`; }).join('')
-    : `<div class="col g10" style="padding:40px 0;align-items:center;text-align:center"><p class="b">Aucune structure ne correspond</p><button class="btn out sm" data-act="freset">Effacer la recherche</button></div>`;
+  return r.length ? r.map(o => { const st = STL[statusOf(o)]; const mine = S.user && o.id === S.user.structure; return `<a class="it" href="#fiche-${esc(o.id)}">${logo(o)}<div class="grow"><p class="b">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)} <span style="white-space:nowrap">· ${esc(FL_SHORT[o.floor] || '')}</span>${mine ? ' · <b style="color:var(--navy)">votre structure</b>' : ''}</p></div><span class="st" style="color:${st[2]}">${st[0]}</span></a>`; }).join('')
+    : `<div class="col g10" style="padding:40px 0;align-items:center;text-align:center"><p class="b">Aucune structure ne correspond</p><p class="small muted">Essayez un métier : céramique, vidéo, comptabilité…</p><button class="btn out sm" data-act="freset">Effacer la recherche</button></div>`;
 }
 function vFiche(id) {
   const o = BYID[id]; if (!o) return vAnnuaire();
@@ -352,30 +456,30 @@ function vFiche(id) {
     </div>
     ${o.offre ? `<section class="col g8"><h2>Ce qu'ils proposent</h2><p style="color:var(--ink2)">${esc(o.offre)}</p></section>` : ''}
     ${desc ? `<section class="col g8"><h2>${o.offre ? 'En quelques mots' : 'Ce qu\'ils font'}</h2><p style="color:var(--ink2)">${esc(desc)}</p></section>` : ''}
-    ${team.length ? `<section class="col g10"><div class="row" style="justify-content:space-between"><h2>L'équipe</h2>${mine ? '<a href="#equipe" class="b small" style="min-height:44px;display:flex;align-items:center">Gérer</a>' : ''}</div>${(mine ? teamOf(o.id).filter(m => m.st !== 'pend').map(m => m.n) : team).map(p => { const m = mine && teamOf(o.id).find(x => x.n === p); return `<div class="row g12"><span class="av">${esc(initials(p))}</span><div><p class="b">${esc(p)}</p>${m ? `<p class="xs" style="color:${ST_M[m.st][1]};font-weight:700">${ST_M[m.st][0]}</p>` : ''}</div></div>`; }).join('')}<p class="xs muted">Les photos s'affichent avec l'accord de chaque personne.</p></section>` : ''}
-    ${(themes.length || pubs.length) ? `<div class="row g8" style="flex-wrap:wrap">${themes.concat(pubs).map(t => `<span style="padding:6px 12px;border-radius:16px;border:1.5px solid var(--line2);font-size:13px;font-weight:700">${esc(t)}</span>`).join('')}</div>` : ''}
-    ${ev.length ? `<section class="col g8"><h2>À venir</h2>${ev.map(a => `<div class="card" style="background:var(--paper)"><p class="xs b" style="color:var(--rust)">${esc(a.label)}${a.lieu ? ' · ' + esc(a.lieu) : ''}</p><p class="b">${esc(a.quoi)}</p></div>`).join('')}</section>` : ''}
+    ${team.length ? `<section class="col g10"><div class="row" style="justify-content:space-between"><h2>L'équipe</h2>${mine ? '<a href="#equipe" class="b small" style="min-height:44px;display:flex;align-items:center;padding:0 8px">Gérer</a>' : ''}</div>${(mine ? teamOf(o.id).filter(m => m.st !== 'pend').map(m => m.n) : team).map(p => { const m = mine && teamOf(o.id).find(x => x.n === p); return `<div class="row g12"><span class="av">${esc(initials(p))}</span><div><p class="b">${esc(p)}</p>${m ? `<p class="xs" style="color:${ST_M[m.st][1]};font-weight:700">${ST_M[m.st][0]}</p>` : ''}</div></div>`; }).join('')}<p class="xs muted">Les photos s'affichent avec l'accord de chaque personne.</p></section>` : ''}
+    ${[['Thèmes', themes], ['Publics', pubs]].filter(x => x[1].length).map(([l, arr]) => `<div class="col g8"><p class="xs b muted">${l}</p><div class="row g8" style="flex-wrap:wrap">${arr.map(t => `<span style="padding:6px 12px;border-radius:16px;border:1.5px solid var(--line2);font-size:13px;font-weight:700">${esc(t)}</span>`).join('')}</div></div>`).join('')}
+    ${ev.length ? `<section class="col g8"><h2>À venir</h2><ul class="col g8" style="list-style:none;margin:0;padding:0">${ev.map(a => `<li>${evCard(a, o).replace('class="evc"', 'class="evc full"')}</li>`).join('')}</ul></section>` : ''}
     <div class="row g10" style="padding:12px 14px;border-radius:14px;background:var(--paper)">${ic('lock', 20, 2.2, 'style="flex:none;color:var(--muted)"')}<p class="xs" style="color:var(--ink2)">Mail et téléphone visibles des résident·e·s seulement, jamais sur la carte publique.</p></div>
   </div></div>`;
 }
 
 /* ---------- le lieu ---------- */
-let L = { fl: 'R1', z: 1, sel: null };
+let L = { fl: 'R1', z: 1.6, sel: null };
 function vLieu(id) {
   if (id) { const o = BYID[id] || C.find(c => c.id === id); if (o) { L.sel = id; if (['RDC', 'R1', 'R2', 'R3'].includes(o.floor)) L.fl = o.floor; L.z = 2; } }
   const sel = L.sel && (BYID[L.sel] || C.find(c => c.id === L.sel));
   return `<div class="scr" style="background:var(--cream)"><div class="pad col g12" style="padding-bottom:10px">
-    <div class="row" style="justify-content:space-between"><h1 tabindex="-1">Le lieu</h1><a class="btn out sm" href="https://baptiste-segard.github.io/sowatt-map/" target="_blank" rel="noopener" style="min-height:40px">Vue 3D</a></div>
-    <div style="position:relative"><label class="search" style="background:#fff">${ic('search', 20, 2.4, 'style="color:var(--muted)"')}<input data-in="lq" placeholder="Où est… une structure, une salle, les WC" aria-label="Chercher dans le lieu" autocomplete="off" type="search"></label><div id="lres" class="card col" style="position:absolute;left:0;right:0;top:56px;z-index:6;padding:4px 14px;box-shadow:0 8px 24px rgba(11,48,73,.15);display:none"></div></div>
-    <div role="tablist" aria-label="Étage" class="row" style="padding:4px;border-radius:14px;background:#fff">${FLOORS.map(([k, l]) => `<button role="tab" aria-selected="${L.fl === k}" data-act="lfl" data-k="${k}" style="flex:1;height:40px;border:0;border-radius:10px;font-weight:800;cursor:pointer;background:${L.fl === k ? 'var(--navy)' : 'transparent'};color:${L.fl === k ? '#fff' : 'var(--muted)'}">${l}</button>`).join('')}</div>
+    <div class="row" style="justify-content:space-between"><h1 tabindex="-1">Le lieu</h1><a class="btn out sm" href="https://baptiste-segard.github.io/sowatt-map/" target="_blank" rel="noopener" style="min-height:44px">Vue 3D</a></div>
+    <div style="position:relative"><label class="search" style="background:#fff">${ic('search', 20, 2.4, 'style="color:var(--muted)"')}<input data-in="lq" placeholder="Structure, salle, WC…" aria-label="Chercher dans le lieu" autocomplete="off" type="search"></label><div id="lres" class="card col" style="position:absolute;left:0;right:0;top:56px;z-index:6;padding:4px 14px;box-shadow:0 8px 24px rgba(11,48,73,.15);display:none"></div></div>
+    <div role="group" aria-label="Étage" class="row" style="padding:4px;border-radius:14px;background:#fff">${FLOORS.map(([k, l]) => `<button aria-pressed="${L.fl === k}" data-act="lfl" data-k="${k}" style="flex:1;height:44px;border:0;border-radius:10px;font-weight:800;cursor:pointer;background:${L.fl === k ? 'var(--navy)' : 'transparent'};color:${L.fl === k ? '#fff' : 'var(--muted)'}">${l}</button>`).join('')}</div>
   </div>
   <div style="position:relative;margin:0 20px">
-    <div class="plan-wrap" id="pw" style="height:min(52vh,460px)"><div class="plan" id="plan" style="width:${L.z * 100}%">
+    <div class="plan-wrap" id="pw" style="height:max(300px,calc(100dvh - 400px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))"><div class="plan" id="plan" style="width:${L.z * 100}%">
       <img class="pl" src="../plans/floor${FLOORS.find(f => f[0] === L.fl)[2]}.webp" alt="Plan du ${esc(FL_SHORT[L.fl])}">
       ${C.filter(c => c.floor === L.fl).map(c => `<button class="pin cs ${L.sel === c.id ? 'on' : ''}" data-act="lsel" data-id="${esc(c.id)}" style="left:${c.px / 842 * 100}%;top:${c.py / 1190 * 100}%;width:${roomNum(c) ? 34 : 24}px;height:24px" aria-label="${esc(c.name)}">${roomNum(c) || (c.id.startsWith('wc') ? 'WC' : '•')}</button>`).join('')}
       ${O.filter(o => o.floor === L.fl && o.px).map(o => `<button class="pin ${L.sel === o.id ? 'on' : ''}" data-act="lsel" data-id="${esc(o.id)}" style="left:${o.px / 842 * 100}%;top:${o.py / 1190 * 100}%;width:${L.sel === o.id ? 40 : 28}px;height:${L.sel === o.id ? 40 : 28}px;background:${CATBG[o.cat]}" aria-label="${esc(o.name)}">${o.logo ? `<img src="../logos/${esc(o.id)}.webp" alt="">` : esc(initials(o.name))}</button>`).join('')}
     </div></div>
-    <div class="col g8" style="position:absolute;right:10px;bottom:10px"><button class="ib w" data-act="zin" aria-label="Zoomer" style="box-shadow:0 2px 8px rgba(11,48,73,.2)">${ic('plus', 22, 2.6)}</button><button class="ib w" data-act="zout" aria-label="Dézoomer" style="box-shadow:0 2px 8px rgba(11,48,73,.2)">${ic('minus', 22, 2.6)}</button></div>
+    <div class="col g8" style="position:absolute;right:10px;top:10px"><button class="ib w" data-act="zin" aria-label="Zoomer" style="box-shadow:0 2px 8px rgba(11,48,73,.2)">${ic('plus', 22, 2.6)}</button><button class="ib w" data-act="zout" aria-label="Dézoomer" style="box-shadow:0 2px 8px rgba(11,48,73,.2)">${ic('minus', 22, 2.6)}</button></div>
   </div>
   <div class="grow"></div>
   <div style="background:#fff;border-radius:24px 24px 0 0;padding:12px 20px 16px;margin-top:12px;box-shadow:0 -4px 20px rgba(11,48,73,.08)">${sel ? lieuCard(sel) : `<p class="small muted" style="text-align:center;padding:8px 0">Touchez un logo ou une salle sur le plan.</p>`}</div>
@@ -387,7 +491,8 @@ function lieuCard(x) {
   return `<div class="col g10"><div class="row g12"><span class="logo" style="background:var(--navy);color:#fff">${roomNum(x) || ic('pin')}</span><div class="grow"><p class="b">${esc(x.name)}</p><p class="small muted">${esc(FL_SHORT[x.floor])}${x.cap ? ' · ' + esc(x.cap) : ''}</p></div></div><p class="small" style="color:var(--ink2)">${esc(x.desc)}</p>${book ? `<a class="btn sm" href="#reserver" data-act="prebook" data-id="${esc(x.id)}">Réserver cette salle</a>` : ''}</div>`;
 }
 function centerSel() {
-  const pw = document.getElementById('pw'), pin = pw && pw.querySelector('.pin.on'); if (!pin) return;
+  const pw = document.getElementById('pw'), pin = pw && pw.querySelector('.pin.on'); if (!pw) return;
+  if (!pin) { pw.scrollLeft = (pw.scrollWidth - pw.clientWidth) / 2; pw.scrollTop = (pw.scrollHeight - pw.clientHeight) / 2; return; }
   pw.scrollLeft = pin.offsetLeft - pw.clientWidth / 2; pw.scrollTop = pin.offsetTop - pw.clientHeight / 2;
 }
 
@@ -426,6 +531,7 @@ function vMoi() {
     <div class="row g14"><span class="av" style="width:64px;height:64px;background:var(--orange);font-family:Fredoka,sans-serif;font-stretch:75%;font-size:24px">${esc(initials(u.name))}</span><div><h1 tabindex="-1" style="font-size:30px">${esc(u.name)}</h1><p class="small muted" style="margin-top:4px">${esc(o ? o.name : '')}</p>${zz(70, '#4AAA83', 'margin-top:8px')}</div></div>
     ${o ? `<a href="#fiche-${esc(o.id)}" class="card row g12" style="text-decoration:none;color:inherit">${logo(o, 44)}<div class="grow"><p class="b">Ma structure</p><p class="xs muted">Fiche : ${st[0].toLowerCase()}</p></div>${ic('chev', 20, 2.2, 'style="color:var(--muted)"')}</a>
     <a href="#equipe" class="card row g12" style="text-decoration:none;color:inherit"><span class="logo" style="width:44px;height:44px;background:var(--oksoft);color:var(--okt)">${ic('users', 22)}</span><div class="grow"><p class="b">Mon équipe</p><p class="xs muted">${onApp(o.id)} sur ${teamOf(o.id).filter(m => m.st !== 'pend').length} dans l'appli${teamOf(o.id).some(m => m.st === 'pend') ? ' · <b style="color:var(--rust)">1 demande</b>' : ''}</p></div>${ic('chev', 20, 2.2, 'style="color:var(--muted)"')}</a>` : ''}
+    ${badgeCard()}
     <section class="card col" style="padding:16px"><h2>Ce que j'accepte d'afficher</h2><p class="xs muted" style="margin:4px 0 6px">Vous pouvez changer d'avis à tout moment.</p>
       ${row('photo', 'Ma photo', v => v ? 'Résident·e·s seulement' : 'Masquée, initiales à la place')}
       ${row('mail', 'Mon e-mail', v => v ? 'Résident·e·s seulement' : 'Masqué')}
@@ -433,9 +539,10 @@ function vMoi() {
       ${row('pub', 'Mon nom sur la carte publique', v => v ? 'Visible de tous, sans contact' : 'Masqué du public')}
     </section>
     <section class="card col" style="padding:4px 16px">
-      ${row('notif', 'Me prévenir de mes réservations', v => v ? 'La veille, à 18 h' : 'Aucun rappel')}
+      ${row('notif', 'Me prévenir de mes réservations', v => v ? 'La veille, à 18 h' : 'Aucun rappel')}
       <div class="set"><div class="grow"><p class="b" style="font-size:15px">${u.via === 'mail' ? 'Connecté·e par e-mail' : 'Connecté·e avec Slack'}</p><p class="xs muted">Accès géré par Intermède</p></div><button class="btn ghost sm" data-act="logout" style="color:var(--rust)">Se déconnecter</button></div>
     </section>
+    <a href="#pourquoi" class="card row g12" style="text-decoration:none;color:inherit"><span class="logo" style="width:40px;height:40px;background:var(--osoft);color:var(--rust)">${ic('info', 20)}</span><div class="grow"><p class="b">Pourquoi cette appli ?</p><p class="xs muted">Revoir la présentation</p></div>${ic('chev', 20, 2.2, 'style="color:var(--muted)"')}</a>
     <a href="#intermede" class="card row g12" style="text-decoration:none;color:inherit;border:1.5px dashed var(--line2);background:transparent"><span class="logo" style="width:40px;height:40px;background:var(--navy);color:#fff">${ic('users', 20)}</span><div class="grow"><p class="b">Espace Intermède</p><p class="xs muted">Démo : ce que voient Zoé et Marie</p></div>${ic('chev', 20)}</a>
   </div>${tabs('moi')}</div>`;
 }
@@ -452,9 +559,9 @@ function vEquipe() {
     <div class="row g14">${logo(o, 56, 14)}<div><h1 tabindex="-1" style="font-size:32px">Mon équipe</h1><p class="small muted" style="margin-top:4px">${esc(o.name)} · ${onApp(o.id)} sur ${t.filter(m => m.st !== 'pend').length} dans l'appli</p></div></div>
     ${isRef ? `<button class="btn" data-act="invite">${ic('share', 20, 2.4)}Inviter des collègues</button>` : `<p class="small muted">Seul·e·s les référent·e·s gèrent l'équipe. Les vôtres : ${esc(t.filter(m => m.ref).map(m => m.n).join(', ') || '—')}.</p>`}
     ${pend.length && isRef ? `<section class="col g10"><h2>À valider</h2>${pend.map(m => `<div class="card col g12" style="border:1.5px solid var(--osoft)"><div class="row g12"><span class="av" style="background:var(--osoft)">${esc(initials(m.n))}</span><p style="font-size:15px" class="grow"><b>${esc(m.n)}</b> s'est connecté·e avec ${esc(m.via || 'Slack')} et dit faire partie de ${esc(o.name)}.</p></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sm" style="width:100%" data-act="mok" data-n="${esc(m.n)}">Accepter</button><button class="btn out sm" style="width:100%" data-act="mdel" data-n="${esc(m.n)}" data-m="Demande refusée">Refuser</button></div></div>`).join('')}</section>` : ''}
-    <section class="card col" style="padding:4px 16px">${rest.map(m => { const s = ST_M[m.st], mine = m.n === S.user.name; return `<div class="set g12"><span class="av" style="${m.st === 'on' ? '' : 'background:var(--cream);color:var(--muted)'}">${esc(initials(m.n))}</span><div class="grow"><p class="b" style="font-size:15px">${esc(m.n)}${mine ? ' <span class="muted" style="font-weight:600">(vous)</span>' : ''}</p><p class="xs" style="color:${s[1]};font-weight:700">${s[0]}${m.ref ? ' · référent·e' : ''}</p></div>${!isRef || mine ? '' : m.st === 'none' ? `<button class="btn out sm" data-act="minv" data-n="${esc(m.n)}">Inviter</button>` : m.st === 'inv' ? `<button class="btn ghost sm" data-act="minv" data-n="${esc(m.n)}" style="color:var(--rust)">Relancer</button>` : `<button class="ib" data-act="mmenu" data-n="${esc(m.n)}" aria-label="Options pour ${esc(m.n)}">${ic('dots', 22, 2.6)}</button>`}</div>`; }).join('')}</section>
+    <section class="card col" style="padding:4px 16px">${rest.map(m => { const s = ST_M[m.st], mine = m.n === S.user.name; return `<div class="set g12"><span class="av" style="${m.st === 'on' ? '' : 'background:var(--cream);color:var(--muted)'}">${esc(initials(m.n))}</span><div class="grow"><p class="b" style="font-size:15px">${esc(m.n)}${mine ? ' <span class="muted" style="font-weight:600">(vous)</span>' : ''}</p><p class="xs" style="color:${s[1]};font-weight:700">${s[0]}${m.ref ? ' · référent·e' : ''}</p>${isRef && m.st !== 'none' ? `<p class="xs muted" style="margin-top:1px">${ic('badge', 12, 2.4, 'style="vertical-align:-2px"')} ${badgeOfMember(m) === 'on' ? 'Badge actif' : badgeOfMember(m) === 'ret' ? 'Badge à rendre' : 'Sans badge'}</p>` : ''}</div>${!isRef || mine ? '' : m.st === 'none' ? `<button class="btn out sm" data-act="minv" data-n="${esc(m.n)}">Inviter</button>` : m.st === 'inv' ? `<button class="btn ghost sm" data-act="minv" data-n="${esc(m.n)}" style="color:var(--rust)">Relancer</button>` : `<button class="ib" data-act="mmenu" data-n="${esc(m.n)}" aria-label="Options pour ${esc(m.n)}">${ic('dots', 22, 2.6)}</button>`}</div>`; }).join('')}</section>
     ${isRef ? `<button class="btn out" data-act="madd">${ic('plus', 20, 2.6)}Ajouter quelqu'un</button>` : ''}
-    <p class="xs muted">Intermède est prévenue de chaque arrivée et de chaque départ. Quand quelqu'un quitte la structure, son accès se ferme.</p>
+    <p class="xs muted">Intermède est prévenue de chaque arrivée et de chaque départ. Quand quelqu'un quitte la structure, son accès se ferme et son badge est désactivé.</p>
     <p class="demo">Démo : les noms viennent du tableur d'Intermède, les statuts restent sur cet appareil.</p>
   </div>${tabs('moi')}</div>`;
 }
@@ -462,16 +569,16 @@ function inviteSheet() {
   const o = me(), url = inviteUrl(o.id);
   sheet(`<div class="col g14"><h2>Inviter des collègues</h2>
     <p class="small" style="color:var(--ink2)">Toute personne qui ouvre ce lien rejoint <b>${esc(o.name)}</b> directement, sans chercher la structure. Vous voyez chaque arrivée dans Mon équipe.</p>
-    <div class="row g8" style="padding:12px 14px;border-radius:12px;background:var(--paper)"><code class="small grow" style="word-break:break-all">${esc(url)}</code></div>
+    <div class="row g8" style="padding:12px 14px;border-radius:12px;background:var(--paper)"><code class="small grow" style="overflow-wrap:anywhere">${esc(url)}</code></div>
     <button class="btn" data-act="copylink">Copier le lien</button>
-    <button class="btn out" data-act="slackshare">${ic('hash', 20)}Envoyer dans un message Slack</button>
+    <button class="btn out" data-act="slackshare">${ic('hash', 20)}Partager sur Slack</button>
     <a class="btn ghost" href="#rejoindre-${esc(o.id)}" data-act="close">Voir ce que reçoit un·e collègue</a>
-    <p class="demo">Lien valable 14 jours, réservé à votre structure.</p></div>`);
+    <p class="demo">Lien valable 14 jours, réservé à votre structure.</p></div>`);
 }
 
 /* ---------- confirmer sa fiche (validation de l'entité) ---------- */
-const ALL_THEMES = () => [...new Set(O.flatMap(o => o.themes || []))].sort();
-const ALL_PUBS = () => [...new Set(O.flatMap(o => o.publics || []))].sort();
+const ALL_THEMES = () => [...new Set(O.flatMap(o => o.themes || []))].sort((a, b) => a.localeCompare(b, 'fr'));
+const ALL_PUBS = () => [...new Set(O.flatMap(o => o.publics || []))].sort((a, b) => a.localeCompare(b, 'fr'));
 function vConfirmer() {
   const o = me(); if (!o) return vAccueil();
   if (!S.cf || S.cf.id !== o.id) S.cf = { id: o.id, step: 0, desc: o.desc || '', themes: (o.themes || []).slice(0, 3), publics: (o.publics || []).slice() };
@@ -483,7 +590,7 @@ function vConfirmer() {
   if (n === 0) body = `<p class="small b" style="color:var(--rust)">Étape 1 · Présentation</p><h1 tabindex="-1" style="font-size:32px">C'est comme ça que vous vous présentez ?</h1>
     <div class="row g12 card" style="background:var(--paper)">${logo(o, 48)}<div><p class="b">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)} · ${esc(floorTxt(o))}</p></div></div>
     <div class="field"><label for="cfd">Ce que vous faites, en deux ou trois phrases</label><textarea id="cfd" data-in="cfdesc">${esc(cf.desc)}</textarea></div>`;
-  if (n === 1) body = `<p class="small b" style="color:var(--rust)">Étape 2 · Thèmes et publics</p><h1 tabindex="-1" style="font-size:32px">Sur quoi travaillez-vous ?</h1>${chipSet(ALL_THEMES(), cf.themes, 'cfth', 3)}<h2 style="margin-top:8px">Avec qui ?</h2>${chipSet(ALL_PUBS(), cf.publics, 'cfpu', 0)}`;
+  if (n === 1) body = `<p class="small b" style="color:var(--rust)">Étape 2 · Thèmes et publics</p><h1 tabindex="-1" style="font-size:32px">Sur quoi travaillez‑vous ?</h1>${chipSet(ALL_THEMES(), cf.themes, 'cfth', 3)}<h2 style="margin-top:8px">Avec qui ?</h2>${chipSet(ALL_PUBS(), cf.publics, 'cfpu', 0)}`;
   if (n === 2) body = `<p class="small b" style="color:var(--rust)">Étape 3 · Affichage</p><h1 tabindex="-1" style="font-size:32px">Ce que vous acceptez d'afficher</h1><div class="card col" style="padding:4px 16px;background:var(--paper)">${[['photo', 'Les photos de l\'équipe'], ['mail', 'L\'e-mail de contact'], ['phone', 'Le téléphone'], ['pub', 'La fiche sur la carte publique']].map(([k, t]) => `<div class="set"><p class="grow b" style="font-size:15px">${t}</p><button class="sw" role="switch" aria-checked="${!!S.prefs[k]}" data-act="pref" data-k="${k}" aria-label="${t}"></button></div>`).join('')}</div><p class="xs muted">Contacts et photos restent réservés aux résident·e·s. La carte publique ne montre jamais les contacts.</p>`;
   if (n === 3) body = `<p class="small b" style="color:var(--rust)">Dernière étape</p><h1 tabindex="-1" style="font-size:32px">Relire et envoyer</h1>
     ${[['Présentation', cf.desc || '—', 0], ['Thèmes', cf.themes.join(', ') || '—', 1], ['Publics', cf.publics.join(', ') || '—', 1], ['Affichage', ['photo', 'mail', 'phone', 'pub'].filter(k => S.prefs[k]).map(k => ({ photo: 'photos', mail: 'e-mail', phone: 'téléphone', pub: 'carte publique' })[k]).join(', ') || 'rien', 2]].map(([t, v, s]) => `<div class="row g10" style="align-items:flex-start;padding:12px 0;border-bottom:1px solid #ECE4DD"><div class="grow"><p class="xs b muted">${t}</p><p style="font-size:15px">${esc(v)}</p></div><button class="btn ghost sm" data-act="cfgo" data-k="${s}" style="color:var(--rust)">Modifier</button></div>`).join('')}
@@ -502,8 +609,13 @@ function vIntermede() {
   const items = [];
   if (S.fiche && S.fiche.status === 'rev' && o) items.push({ k: 'fiche', html: `<div class="row g12" style="align-items:flex-start">${logo(o, 40, 10)}<div class="grow"><p class="xs b" style="color:var(--okt);text-transform:uppercase;letter-spacing:.06em">Fiche à valider</p><p style="font-size:15px"><b>${esc(o.name)}</b> a confirmé sa fiche (réf. ${esc(S.fiche.ref)}).</p></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sm" style="width:100%" data-act="admok">Valider</button><button class="btn out sm" style="width:100%" data-act="admko">À retoucher</button></div>` });
   if (!S.adm.includes('acc')) items.push({ k: 'acc', html: `<div class="row g12" style="align-items:flex-start"><span class="av" style="width:40px;height:40px;background:var(--osoft)">LM</span><div class="grow"><p class="xs b" style="color:var(--rust);text-transform:uppercase;letter-spacing:.06em">Demande d'accès</p><p style="font-size:15px"><b>Léa M.</b> s'est connectée avec Slack. Son e-mail n'est pas dans la liste. Elle dit faire partie de <b>Brick&amp;Num</b>.</p></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn sm" style="width:100%" data-act="adm" data-k="acc" data-m="Accès accordé à Léa M.">Accepter</button><button class="btn out sm" style="width:100%" data-act="adm" data-k="acc" data-m="Demande refusée">Refuser</button></div>` });
-  if (!S.adm.includes('team')) items.push({ k: 'team', html: `<div class="row g12">${BYID.capstone ? logo(BYID.capstone, 40, 10) : ''}<div class="grow"><p class="xs b muted" style="text-transform:uppercase;letter-spacing:.06em">Équipe</p><p style="font-size:15px"><b>Capstone</b> ajoute une personne à son équipe</p></div><button class="btn out sm" data-act="adm" data-k="team" data-m="Ajout validé">Valider</button></div>` });
-  if (!S.adm.includes('inv')) items.push({ k: 'inv', html: `<div class="row g12"><span class="logo" style="width:40px;height:40px;border-radius:10px">CP</span><div class="grow"><p class="xs b muted" style="text-transform:uppercase;letter-spacing:.06em">Invitation</p><p style="font-size:15px"><b>Cabinet Parez</b> n'a pas encore répondu</p></div><button class="btn out sm" data-act="adm" data-k="inv" data-m="Relance envoyée">Relancer</button></div>` });
+  const bd = myBadge();
+  if (bd.st === 'ask') items.push({ k: 'badge', html: `<div class="row g12" style="align-items:flex-start"><span class="logo" style="width:40px;height:40px;border-radius:10px;background:var(--cream)">${ic('badge', 20)}</span><div class="grow"><p class="xs b" style="color:var(--rust);text-transform:uppercase;letter-spacing:.06em">Badge à préparer</p><p style="font-size:15px"><b>${esc(S.user.name)}</b> (${esc(o ? o.name : '')}) · ${esc(bd.why || 'Arrivée')}</p></div></div><button class="btn sm" data-act="bgive">Badge remis</button>` });
+  if (bd.st === 'lost' && !bd.off) items.push({ k: 'blost', html: `<div class="row g12" style="align-items:flex-start"><span class="logo" style="width:40px;height:40px;border-radius:10px;background:var(--osoft);color:var(--rust)">${ic('alert', 20)}</span><div class="grow"><p class="xs b" style="color:var(--rust);text-transform:uppercase;letter-spacing:.06em">Badge perdu</p><p style="font-size:15px">Badge n° ${esc(bd.num || '—')} de <b>${esc(S.user.name)}</b> : à désactiver dans le contrôle d'accès.</p></div></div><button class="btn sm" data-act="boff">C'est désactivé</button>` });
+  if (bd.st === 'ret') items.push({ k: 'bret', html: `<div class="row g12"><span class="logo" style="width:40px;height:40px;border-radius:10px;background:var(--cream)">${ic('badge', 20)}</span><div class="grow"><p class="xs b muted" style="text-transform:uppercase;letter-spacing:.06em">Badge à récupérer</p><p style="font-size:15px"><b>${esc(S.user.name)}</b> quitte le lieu</p></div></div><button class="btn out sm" style="align-self:flex-start" data-act="bback">Rendu</button>` });
+  if (!S.adm.includes('bdemo')) items.push({ k: 'bdemo', html: `<div class="row g12">${BYID.capstone ? logo(BYID.capstone, 40, 10) : ''}<div class="grow"><p class="xs b muted" style="text-transform:uppercase;letter-spacing:.06em">Badge non rendu</p><p style="font-size:15px">Rémi R. a quitté <b>Capstone</b> il y a 8 jours</p></div></div><button class="btn out sm" style="align-self:flex-start" data-act="adm" data-k="bdemo" data-m="Rappel envoyé à Rémi R.">Relancer</button>` });
+  if (!S.adm.includes('team')) items.push({ k: 'team', html: `<div class="row g12">${BYID.capstone ? logo(BYID.capstone, 40, 10) : ''}<div class="grow"><p class="xs b muted" style="text-transform:uppercase;letter-spacing:.06em">Équipe</p><p style="font-size:15px"><b>Capstone</b> ajoute une personne à son équipe</p></div></div><button class="btn out sm" style="align-self:flex-start" data-act="adm" data-k="team" data-m="Ajout validé">Valider</button>` });
+  if (!S.adm.includes('inv')) items.push({ k: 'inv', html: `<div class="row g12"><span class="logo" style="width:40px;height:40px;border-radius:10px">CP</span><div class="grow"><p class="xs b muted" style="text-transform:uppercase;letter-spacing:.06em">Invitation</p><p style="font-size:15px"><b>Cabinet Parez</b> n'a pas encore répondu</p></div></div><button class="btn out sm" style="align-self:flex-start" data-act="adm" data-k="inv" data-m="Relance envoyée">Relancer</button>` });
   const ok = O.filter(x => statusOf(x) === 'ok').length;
   return `<div class="scr" style="background:var(--paper)"><div style="position:relative;overflow:hidden;background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 16px) 20px 18px" class="col g12">
     ${burst(130, '#FA643C', 'position:absolute;right:-46px;top:-34px')}
@@ -515,7 +627,7 @@ function vIntermede() {
 }
 
 /* ---------- routeur ---------- */
-const PRE = ['connexion', 'email', 'code', 'structure', 'choisir'];
+const PRE = ['connexion', 'email', 'code', 'structure', 'choisir', 'pourquoi'];
 const isPre = h => PRE.includes(h) || h.startsWith('rejoindre-');
 let lastRoute = '';
 function render() {
@@ -523,19 +635,21 @@ function render() {
   if (!S.user && !isPre(h)) h = 'connexion';
   if (S.user && h.startsWith('rejoindre-')) { toast('Vous êtes déjà connecté·e : voici votre équipe'); h = 'equipe'; }
   if (S.user && ['connexion', 'email', 'code'].includes(h)) h = 'accueil';
+  if (!S.user && !S.seenWhy && (h === 'connexion' || h.startsWith('rejoindre-'))) { S.whyTo = h; save(); h = 'pourquoi'; history.replaceState(null, '', '#pourquoi'); }
   closeSheet();
   let html;
   if (h.startsWith('fiche-')) html = vFiche(h.slice(6));
   else if (h.startsWith('rejoindre-')) html = vRejoindre(h.slice(10));
   else if (h.startsWith('lieu-')) html = vLieu(h.slice(5));
-  else html = ({ connexion: vConnexion, email: vEmail, code: vCode, structure: vStructure, choisir: vChoisir, installer: vInstaller, accueil: vAccueil, annuaire: vAnnuaire, lieu: () => vLieu(), reserver: vReserver, moi: vMoi, confirmer: vConfirmer, equipe: vEquipe, intermede: vIntermede }[h] || vAccueil)();
-  app.innerHTML = html;
+  else html = ({ connexion: vConnexion, email: vEmail, code: vCode, structure: vStructure, choisir: vChoisir, installer: vInstaller, accueil: vAccueil, annuaire: vAnnuaire, lieu: () => vLieu(), reserver: vReserver, moi: vMoi, confirmer: vConfirmer, equipe: vEquipe, intermede: vIntermede, pourquoi: vPourquoi }[h] || vAccueil)();
+  app.innerHTML = html; frTypo(app);
   if (h === 'annuaire') document.getElementById('res').innerHTML = annList();
   if (h.startsWith('lieu')) requestAnimationFrame(centerSel);
   if (h !== lastRoute) { window.scrollTo(0, 0); const t = app.querySelector('h1'); if (t && lastRoute) t.focus({ preventScroll: true }); }
   if (h === 'code') startResend();
+  if (h === 'pourquoi') { const ob = document.getElementById('ob'); ob.addEventListener('scroll', () => { clearTimeout(ob._t); ob._t = setTimeout(obSync, 60); }, { passive: true }); obSync(); }
   lastRoute = h;
-  const TOP = { connexion: '#FA643C', email: '#FFFFFF', code: '#FFFFFF', structure: '#FFFFFF', choisir: '#FFFFFF', installer: '#FFFFFF', accueil: '#F7F1EC', annuaire: '#FFFFFF', lieu: '#F2EAE4', reserver: '#FFFFFF', moi: '#F7F1EC', equipe: '#F7F1EC', confirmer: '#FFFFFF', intermede: '#0B3049' };
+  const TOP = { connexion: '#FA643C', email: '#FFFFFF', code: '#FFFFFF', structure: '#FFFFFF', choisir: '#FFFFFF', installer: '#FFFFFF', accueil: '#F7F1EC', annuaire: '#FFFFFF', lieu: '#F2EAE4', reserver: '#FFFFFF', moi: '#F7F1EC', equipe: '#F7F1EC', confirmer: '#FFFFFF', intermede: '#0B3049', pourquoi: '#FA643C' };
   const top = h.startsWith('fiche-') ? '#0B3049' : h.startsWith('rejoindre-') ? '#4AAA83' : h.startsWith('lieu') ? '#F2EAE4' : (TOP[h] || '#FFFFFF');
   document.documentElement.style.setProperty('--top', top);
   document.documentElement.style.setProperty('--sb', ['#FA643C', '#4AAA83', '#0B3049'].includes(top) ? 'transparent' : '#0B3049');
@@ -545,7 +659,7 @@ function render() {
 let resendT;
 function startResend() {
   clearInterval(resendT); let n = 45; const b = document.getElementById('resend'); if (!b) return;
-  const tick = () => { if (!document.body.contains(b)) return clearInterval(resendT); b.disabled = n > 0; b.textContent = n > 0 ? `Renvoyer le code dans 0:${pad2(n)}` : 'Renvoyer le code'; n--; };
+  const tick = () => { if (!document.body.contains(b)) return clearInterval(resendT); b.disabled = n > 0; b.classList.toggle('wait', n > 0); b.textContent = n > 0 ? `Renvoi possible dans 0:${pad2(n)}` : 'Renvoyer le code'; n--; };
   tick(); resendT = setInterval(tick, 1000);
 }
 
@@ -566,7 +680,7 @@ const ACT = {
   mok: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); m.st = 'on'; save(); toast(firstName(m.n) + ' fait maintenant partie de l\'équipe'); render(); },
   mdel: t => { const tm = teamOf(me().id); const i = tm.findIndex(x => x.n === t.dataset.n); if (i >= 0) tm.splice(i, 1); save(); closeSheet(); toast(t.dataset.m || 'Retiré·e de l\'équipe'); render(); },
   mref: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); m.ref = !m.ref; save(); closeSheet(); toast(m.ref ? firstName(m.n) + ' devient référent·e' : firstName(m.n) + ' n\'est plus référent·e'); render(); },
-  mmenu: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); sheet(`<div class="col g12"><h2>${esc(m.n)}</h2><button class="btn out" data-act="mref" data-n="${esc(m.n)}">${m.ref ? 'Retirer le rôle de référent·e' : 'Rendre référent·e'}</button><button class="btn out" data-act="mdel" data-n="${esc(m.n)}" data-m="${esc(firstName(m.n))} a quitté l'équipe, son accès est fermé" style="color:var(--rust);border-color:var(--rust)">A quitté la structure</button><button class="btn ghost" data-act="close">Annuler</button></div>`); },
+  mmenu: t => { const m = teamOf(me().id).find(x => x.n === t.dataset.n); sheet(`<div class="col g12"><h2>${esc(m.n)}</h2><button class="btn out" data-act="mref" data-n="${esc(m.n)}">${m.ref ? 'Retirer le rôle de référent·e' : 'Rendre référent·e'}</button><button class="btn out" data-act="mdel" data-n="${esc(m.n)}" data-m="${esc(firstName(m.n))} a quitté l'équipe : accès fermé${badgeOfMember(m) === 'on' ? ', badge désactivé et rappel de retour envoyé' : ''}" style="color:var(--rust);border-color:var(--rust)">A quitté la structure</button><button class="btn ghost" data-act="close">Annuler</button></div>`); },
   madd: () => sheet(`<form class="col g14" data-form="madd"><h2>Ajouter quelqu'un</h2><div class="field"><label for="an">Prénom et nom</label><input id="an" required></div><div class="field"><label for="ae">E-mail</label><input id="ae" type="email" inputmode="email" required></div><button class="btn" type="submit">Envoyer l'invitation</button><p class="xs muted">Intermède ajoute la personne à la liste des résident·e·s.</p></form>`),
   pick: t => { S.pending = Object.assign(S.pending || { via: 'slack' }, { structure: t.dataset.id, name: null }); save(); },
   claim: t => {
@@ -591,7 +705,7 @@ const ACT = {
   freset: () => { F = { q: '', cat: '', fl: '' }; render(); },
   slackdm: () => toast('Ouvre la conversation dans Slack (démo)'),
   mailinfo: () => toast('E-mail visible des résident·e·s connecté·e·s'),
-  lfl: t => { L.fl = t.dataset.k; L.sel = null; L.z = 1; if (location.hash !== '#lieu') location.hash = 'lieu'; else render(); },
+  lfl: t => { L.fl = t.dataset.k; L.sel = null; L.z = 1.6; if (location.hash !== '#lieu') location.hash = 'lieu'; else render(); },
   lsel: t => { L.sel = t.dataset.id; const pw = document.getElementById('pw'); const sx = pw.scrollLeft, sy = pw.scrollTop; render(); const p2 = document.getElementById('pw'); p2.scrollLeft = sx; p2.scrollTop = sy; },
   zin: () => zoom(1), zout: () => zoom(-1),
   prebook: t => { R.sel = null; },
@@ -613,6 +727,16 @@ const ACT = {
   admok: () => { S.fiche.status = 'ok'; save(); toast('Fiche validée : elle passe en couleur sur la carte'); render(); },
   admko: () => { S.fiche.status = 'imp'; if (S.cf) S.cf.step = 0; save(); toast('Retour envoyé à la structure'); render(); },
   adm: t => { S.adm.push(t.dataset.k); save(); toast(t.dataset.m); render(); },
+  whynext: () => { const ob = document.getElementById('ob'); const i = Math.round(ob.scrollLeft / ob.clientWidth); if (i >= ob.children.length - 1) return whyDone(); ob.scrollTo({ left: (i + 1) * ob.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
+  whyskip: () => whyDone(),
+  bask: t => badgeAskSheet(t.dataset.r),
+  blost: () => sheet(`<div class="col g14"><h2>Badge perdu ou volé ?</h2><p class="muted">Intermède le désactive tout de suite : il n'ouvrira plus aucune porte, même retrouvé par quelqu'un d'autre.</p><button class="btn" data-act="blostok">Désactiver mon badge</button><button class="btn ghost" data-act="close">Annuler</button></div>`),
+  blostok: () => { const b = myBadge(); b.st = 'lost'; b.off = false; save(); closeSheet(); toast('Intermède est prévenue : badge en cours de désactivation'); render(); },
+  bret: () => sheet(`<div class="col g14"><h2>Vous quittez le So Watt ?</h2><p class="muted">Intermède est prévenue et désactive le badge le jour de votre départ. Pensez à le déposer à l'accueil.</p><button class="btn" data-act="bretok">Prévenir Intermède</button><button class="btn ghost" data-act="close">Annuler</button></div>`),
+  bretok: () => { myBadge().st = 'ret'; save(); closeSheet(); toast('Intermède est prévenue de votre départ'); render(); },
+  bgive: () => { const b = myBadge(); b.st = 'on'; b.num = String(1000 + hash(S.user.name + Date.now()) % 9000); save(); toast('Badge remis : la personne est prévenue'); render(); },
+  boff: () => { myBadge().off = true; save(); toast('Badge désactivé'); render(); },
+  bback: () => { const b = myBadge(); b.st = 'none'; delete b.num; save(); toast('Badge rendu, merci'); render(); },
   admreset: () => { S.adm = []; if (S.fiche && S.fiche.status === 'ok') S.fiche.status = 'imp'; save(); render(); }
 };
 function zoom(d) {
@@ -659,13 +783,14 @@ document.addEventListener('paste', e => {
 document.addEventListener('submit', e => {
   const f = e.target, k = f.dataset.form; if (!k) return; e.preventDefault();
   if (k === 'email') { const v = f.querySelector('#em').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { toast('Adresse e-mail incomplète'); return; } S.email = v; save(); go('code'); }
+  if (k === 'bask') { const b = myBadge(); b.why = (f.querySelector('.chip[aria-pressed=true]') || {}).textContent || 'Arrivée'; b.st = 'ask'; save(); closeSheet(); toast('Demande envoyée à Intermède'); render(); }
   if (k === 'signal') { closeSheet(); toast('Signalement envoyé à Intermède'); }
   if (k === 'whoadd') { const v = f.querySelector('#wn').value.trim(); if (!v) return; S.pending.name = v; save(); closeSheet(); render(); }
   if (k === 'madd') { const n = f.querySelector('#an').value.trim(); if (!n) return; teamOf(me().id).push({ n, st: 'inv', ref: false }); save(); closeSheet(); toast('Invitation envoyée à ' + firstName(n) + ' (démo)'); render(); }
   if (k === 'book') {
     const ext = f.querySelector('.sw').getAttribute('aria-checked') === 'true';
     S.bookings.push({ k: R.sel.room + R.day + R.sel.slot, room: R.sel.room, date: R.day, slot: R.sel.slot, obj: f.querySelector('#obj').value, ext });
-    save(); closeSheet(); R.sel = null; toast('Réservé ! Intermède a reçu la demande'); go('accueil');
+    const rc = roomById(R.sel.room), sl0 = SLOTS.find(x => x[0] === R.sel.slot); save(); closeSheet(); toast(`${rc ? rc.name : 'Salle'} réservée ${fmtShort(fromIso(R.day))}, ${sl0[1].toLowerCase()}`); R.sel = null; go('accueil');
   }
 });
 window.addEventListener('hashchange', render);
