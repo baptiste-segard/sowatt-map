@@ -415,20 +415,32 @@ function signalSheet() {
     <button class="btn" type="submit">Envoyer à Intermède</button><button type="button" class="btn ghost" data-act="close">Annuler</button><p class="demo">Prototype : rien n'est envoyé.</p></form>`);
 }
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-let F = { q: '', cat: '', fl: '' };
+let F = { q: '', cats: [], fl: '' };
 function vAnnuaire() {
   return `<div class="scr"><div class="pad col g12" style="border-bottom:1px solid var(--line);padding-bottom:12px">
     <div class="row" style="justify-content:space-between;align-items:baseline"><h1 tabindex="-1">Annuaire</h1><p class="small muted" id="cnt"></p></div>
     <label class="search">${ic('search', 20, 2.4, 'style="color:var(--muted)"')}<input data-in="q" value="${esc(F.q)}" placeholder="Nom, métier, personne…" aria-label="Rechercher dans l'annuaire" autocomplete="off" type="search"></label>
-    <div class="chips" role="group" aria-label="Catégorie">${[['', 'Toutes']].concat(CATS).map(([k, l]) => `<button class="chip" data-act="fcat" data-k="${k}" aria-pressed="${F.cat === k}">${l}</button>`).join('')}</div>
-    <div class="chips" role="group" aria-label="Étage">${[['', 'Tous les étages'], ['RDC', 'RDC'], ['R1', '1er'], ['R2', '2e'], ['R3', '3e'], ['X', 'Ailleurs']].map(([k, l]) => `<button class="chip" data-act="ffl" data-k="${k}" aria-pressed="${F.fl === k}" style="font-size:13px">${l}</button>`).join('')}</div>
+    <div class="chips" id="fcats" role="group" aria-label="Catégories, plusieurs choix possibles">${[['', 'Toutes']].concat(CATS).map(([k, l]) => `<button class="chip" data-act="fcat" data-k="${k}" aria-pressed="${k ? F.cats.includes(k) : !F.cats.length}">${k && F.cats.includes(k) ? ic('check', 14, 3, 'style="margin:-2px 4px 0 -4px;vertical-align:middle"') : ''}${l}</button>`).join('')}</div>
+    <div id="fsel" aria-live="polite">${fSel()}</div>
+    <div class="chips" id="ffls" role="group" aria-label="Étage">${[['', 'Tous les étages'], ['RDC', 'RDC'], ['R1', '1er'], ['R2', '2e'], ['R3', '3e'], ['X', 'Ailleurs']].map(([k, l]) => `<button class="chip" data-act="ffl" data-k="${k}" aria-pressed="${F.fl === k}" style="font-size:13px">${l}</button>`).join('')}</div>
   </div>
   <div class="grow" style="padding:0 20px"><div class="list" id="res"></div><p class="demo" style="padding:14px 0">Statuts de démonstration. En vrai, chaque structure confirme sa fiche.</p></div>
   ${tabs('annuaire')}</div>`;
 }
+function fSel() {
+  if (!F.cats.length) return '';
+  return `<div class="row g8" style="flex-wrap:wrap;align-items:center">${F.cats.map(k => { const l = (CATS.find(c => c[0] === k) || [k, k])[1]; return `<button class="chip" data-act="fcat" data-k="${esc(k)}" aria-pressed="true" aria-label="Retirer ${esc(l)}" style="height:36px;font-size:13px;background:var(--navy);color:#fff;border-color:var(--navy)">${esc(l)} ${ic('x', 14, 3, 'style="margin:-2px -4px 0 4px;vertical-align:middle"')}</button>`; }).join('')}<button class="btn ghost sm" data-act="fcatclear" style="width:auto;min-height:36px;padding:0 6px;color:var(--rust)">Tout effacer</button></div>`;
+}
+function annRefresh() {
+  const fc = document.getElementById('fcats');
+  if (fc) fc.querySelectorAll('.chip').forEach(b => { const k = b.dataset.k, on = k ? F.cats.includes(k) : !F.cats.length; b.setAttribute('aria-pressed', on); const l = (CATS.find(c => c[0] === k) || ['', 'Toutes'])[1]; b.innerHTML = (k && on ? ic('check', 14, 3, 'style="margin:-2px 4px 0 -4px;vertical-align:middle"') : '') + esc(l); });
+  const ff = document.getElementById('ffls'); if (ff) ff.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === F.fl));
+  const fs = document.getElementById('fsel'); if (fs) { fs.innerHTML = fSel(); frTypo(fs); }
+  const r = document.getElementById('res'); if (r) r.innerHTML = annList();
+}
 function annList() {
   const n = norm(F.q);
-  const r = O.filter(o => (!F.cat || o.cat === F.cat) && (!F.fl || (F.fl === 'X' ? !['RDC', 'R1', 'R2', 'R3'].includes(o.floor) : o.floor === F.fl))
+  const r = O.filter(o => (!F.cats.length || F.cats.includes(o.cat)) && (!F.fl || (F.fl === 'X' ? !['RDC', 'R1', 'R2', 'R3'].includes(o.floor) : o.floor === F.fl))
     && (!n || norm([o.name, o.people, o.desc, o.offre, (o.themes || []).join(' '), o.catLabel].join(' ')).includes(n)));
   const c = document.getElementById('cnt'); if (c) c.textContent = r.length + (r.length > 1 ? ' structures' : ' structure');
   return r.length ? r.map(o => { const st = STL[statusOf(o)]; const mine = S.user && o.id === S.user.structure; return `<a class="it" href="#fiche-${esc(o.id)}">${logo(o)}<div class="grow"><p class="b">${esc(o.name)}</p><p class="small muted">${esc(o.catLabel)} <span style="white-space:nowrap">· ${esc(FL_SHORT[o.floor] || '')}</span>${mine ? ' · <b style="color:var(--navy)">votre structure</b>' : ''}</p></div><span class="st" style="color:${st[2]}">${st[0]}</span></a>`; }).join('')
@@ -713,9 +725,10 @@ const ACT = {
   bell: () => toast(myBookings().length ? 'Rappel : votre réservation approche' : 'Pas de nouvelle notification'),
   signal: signalSheet,
   chip1: t => { t.parentElement.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === t)); },
-  fcat: t => { F.cat = t.dataset.k; render(); },
-  ffl: t => { F.fl = t.dataset.k; render(); },
-  freset: () => { F = { q: '', cat: '', fl: '' }; render(); },
+  fcat: t => { const k = t.dataset.k; F.cats = !k ? [] : F.cats.includes(k) ? F.cats.filter(x => x !== k) : F.cats.concat(k); annRefresh(); },
+  fcatclear: () => { F.cats = []; annRefresh(); },
+  ffl: t => { F.fl = t.dataset.k; annRefresh(); },
+  freset: () => { F = { q: '', cats: [], fl: '' }; render(); },
   slackdm: () => toast('Ouvre la conversation dans Slack (démo)'),
   mailinfo: () => toast('E-mail visible des résident·e·s connecté·e·s'),
   lfl: t => { L.fl = t.dataset.k; L.sel = null; L.z = 1.6; if (location.hash !== '#lieu') location.hash = 'lieu'; else render(); },
